@@ -175,6 +175,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
   <div style="font-size:64px">📅</div>
   <h2>خطوة أخيرة</h2>
   <p class="biglbl">بالنافذة اللي طلعت، اضغط<br><b>«إضافة الكل»</b> فوق</p>
+  <p class="note" style="font-size:16px;background:#fff4d6;padding:10px;border-radius:10px">⚠️ <b>مهم:</b> بنافذة التقويم، إذا جنب كلمة <b>«التقويم»</b> مكتوب إيميل Gmail، اضغط عليه واختار <b>iCloud</b>، حتى يدق التنبيه.</p>
   <p class="note">وإذا ما طلعت نافذة، اضغط الزر هذا:</p>
   <button id="remAgain" class="ghost">افتح التقويم مرة ثانية</button>
   <button id="remOk" class="go">تمام، ضفته ✅</button>
@@ -410,16 +411,23 @@ $('testCal').addEventListener('click',()=>{const s=new Date(Date.now()+2*60000);
   const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Prescription Reader//AR','METHOD:PUBLISH','BEGIN:VEVENT','UID:test-'+now.getTime()+'@rxreader','DTSTAMP:'+icsDT(now),'DTSTART:'+icsDT(s),'DURATION:PT5M','SUMMARY:💊 تجربة تنبيه الدواء','DESCRIPTION:إذا وصلك هذا التنبيه، فتذكيرات الأدوية تشتغل.','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:💊 تجربة تنبيه الدواء','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   dlIcs(txt,'test-reminder.ics');const b=$('bellStatus');b.className='status on';b.textContent='التنبيه التجريبي على الساعة '+fmtT(s)+'. اضغط "إضافة الكل" بنافذة التقويم، وسكّر التطبيق وانتظر.'});
 let ac=null,ringT=null,armed=false,lastKey='',wake=null;
-function unlock(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state==='suspended')ac.resume();return ac}
+// a real looping audio file: on iPhone it plays even when the ringer switch is on silent
+function makeBell(){const sr=22050,dur=1.6,n=Math.floor(sr*dur),b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=i/sr,k=Math.floor(t/0.2),lt=t-k*0.2;let s=0;if(k<6){const f=k%2?1318.5:1046.5;const env=Math.min(1,lt*80)*Math.exp(-lt*9);s=(Math.sin(2*Math.PI*f*t)+0.4*Math.sin(4*Math.PI*f*t))*env*0.7}v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true)}
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+const bell=new Audio(makeBell());bell.loop=true;bell.preload='auto';let bellReady=false;
+function unlockBell(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(bellReady)return;bell.muted=true;const p=bell.play();if(p&&p.then)p.then(()=>{bell.pause();bell.currentTime=0;bell.muted=false;bellReady=true}).catch(()=>{bell.muted=false})}
+function unlock(){unlockBell();if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state==='suspended')ac.resume();return ac}
 function beep(){const c=unlock();if(!c)return;const t0=c.currentTime;for(let i=0;i<3;i++){const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=i%2?1320:990;g.gain.setValueAtTime(0.0001,t0+i*0.25);g.gain.exponentialRampToValueAtTime(0.6,t0+i*0.25+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.25+0.22);o.connect(g).connect(c.destination);o.start(t0+i*0.25);o.stop(t0+i*0.25+0.24)}}
-function ring(txt){$('ringTxt').textContent=txt;$('ring').classList.remove('hide');if(navigator.vibrate)navigator.vibrate([400,200,400]);clearInterval(ringT);beep();ringT=setInterval(()=>{beep();if(navigator.vibrate)navigator.vibrate(400)},1200)}
-$('stopRing').addEventListener('click',()=>{clearInterval(ringT);ringT=null;$('ring').classList.add('hide')});
+function ring(txt){$('ringTxt').textContent=txt;$('ring').classList.remove('hide');if(navigator.vibrate)navigator.vibrate([400,200,400]);clearInterval(ringT);bell.muted=false;bell.currentTime=0;const p=bell.play();if(p&&p.catch)p.catch(()=>{beep();ringT=setInterval(beep,1200)});ringT=setInterval(()=>{if(navigator.vibrate)navigator.vibrate(400)},1200)}
+$('stopRing').addEventListener('click',()=>{clearInterval(ringT);bell.pause();bell.currentTime=0;ringT=null;$('ring').classList.add('hide')});
 $('ringNow').addEventListener('click',()=>{unlock();$('ringImg').classList.add('hide');ring('هذا صوت الجرس 🔔')});
 async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(armed&&document.visibilityState==='visible')keepAwake()});
 function checkDue(){if(!armed)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');const due=saved.filter(m=>!m.prn&&m.clock.includes(hm)&&!(endDate(m)&&endDate(m)<=n));const key=n.toDateString()+hm;if(due.length&&key!==lastKey){lastKey=key;{const im=$('ringImg'),w=due.find(m=>m.img);if(w){im.src=w.img;im.classList.remove('hide')}else im.classList.add('hide');ring('هذا علاجك هسه: '+due.map(m=>m.name).join('، '))}}}
 function autoArm(){if(armed)return;unlock();armed=true;keepAwake();setInterval(checkDue,10000);checkDue();$('armBell').textContent='وگّف الجرس'}
-document.addEventListener('pointerdown',autoArm,{once:true});
+document.addEventListener('pointerdown',autoArm,{once:true});document.addEventListener('touchend',unlockBell,{passive:true});document.addEventListener('click',unlockBell);
 $('armBell').addEventListener('click',()=>{unlock();if(armed&&!$('armBell').dataset.manual){$('armBell').dataset.manual=1}armed=!armed;const b=$('bellStatus');b.className='status on';
   if(armed){keepAwake();setInterval(checkDue,10000);checkDue();$('armBell').textContent='وگّف الجرس';b.textContent='الجرس شغّال ✅ خلّي التطبيق مفتوح والشاشة شغالة والصوت مو صامت، ويدق بوقت كل جرعة.'}
   else{try{wake&&wake.release()}catch(e){}$('armBell').textContent='شغّل الجرس للجرعات';b.textContent='الجرس متوقف.'}});
