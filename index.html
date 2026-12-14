@@ -152,7 +152,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
   </details>
 </section>
 
-<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٤)</b></p>
+<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٥)</b></p>
 </main>
 
 <div id="rem" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="remH">
@@ -379,11 +379,25 @@ let remImg=null,remThumb=null;
 $('remPhoto').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{remImg=await toJpeg(f,640,0.75);remThumb=await toJpeg(f,180,0.6);$('remPhotoBox').innerHTML='<img alt="صورة الدواء" src="'+remImg+'">'}catch(err){remImg=remThumb=null}});
 document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{remImg=remThumb=null;$('remPhotoBox').textContent='📷 صوّر الدواء أو اختر صورة'}));
 function showDose(name,time,img){$('doseName').textContent=name;$('doseTime').textContent=time?'الوقت: '+time:'';const im=$('doseImg');if(img){im.src=img;im.classList.remove('hide')}else im.classList.add('hide');$('dose').classList.remove('hide')}
-$('doseOk').addEventListener('click',()=>{$('dose').classList.add('hide');history.replaceState(null,'',location.pathname)});
-function fromHash(){if(location.hash==='#due'){const n=new Date(),now=n.getHours()*60+n.getMinutes();const due=saved.filter(m=>!m.prn&&m.clock.some(c=>{const [h,mi]=c.split(':').map(Number);let d=Math.abs(h*60+mi-now);d=Math.min(d,1440-d);return d<=20}));
+$('doseOk').addEventListener('click',()=>{for(const [m,c] of shownDue){try{localStorage.setItem(takenKey(m,c),'1')}catch(e){}}shownDue=[];$('dose').classList.add('hide');history.replaceState(null,'',location.pathname)});
+function fromHash(){if(location.hash==='#due'){const dd=dueNow();if(dd.length){shownDue=dd;const w=dd.find(([m])=>m.img)||dd[0];showDose(dd.map(([m])=>m.name).join('، '),fmt12(w[1]),w[0].img||null);return}const n=new Date(),now=n.getHours()*60+n.getMinutes();const due=saved.filter(m=>!m.prn&&m.clock.some(c=>{const [h,mi]=c.split(':').map(Number);let d=Math.abs(h*60+mi-now);d=Math.min(d,1440-d);return d<=20}));
     if(due.length){const w=due.find(m=>m.img);showDose(due.map(m=>m.name).join('، '),due[0].clock.find(Boolean),w?w.img:null)}else showDose('افتح «أدويتي» حتى تشوف علاجك','',null);return}
   if(!location.hash.startsWith('#dose='))return;const p=new URLSearchParams(location.hash.slice(1));const id=p.get('dose'),m=saved.find(x=>x.id===id);const i=p.get('i');showDose(p.get('n')||(m&&m.name)||'الدواء',p.get('t')||'',(m&&m.img)||(i?'data:image/jpeg;base64,'+i:null))}
 window.addEventListener('hashchange',fromHash);setTimeout(fromHash,0);
+// ---- when the app is opened around a dose time, show the medicine photo right away ----
+let shownDue=[];
+function takenKey(m,c){return 'rxTaken:'+m.id+'|'+c+'|'+ymd(new Date())}
+function dueNow(){const n=new Date(),now=n.getHours()*60+n.getMinutes(),today=ymd(n),out=[];
+  for(const m of saved){if(m.prn)continue;
+    if(m.days>0&&m.start){const end=new Date(m.start+'T00:00');end.setDate(end.getDate()+m.days);if(n>=end)continue}
+    for(const c of m.clock||[]){const [h,mi]=c.split(':').map(Number);const d=now-(h*60+mi);
+      if(d>=-15&&d<=90){let tk=false;try{tk=!!localStorage.getItem(takenKey(m,c))}catch(e){}if(!tk)out.push([m,c])}}}
+  return out}
+function autoDue(){if(location.hash.startsWith('#dose='))return;if(!$('dose').classList.contains('hide'))return;const d=dueNow();if(!d.length)return;shownDue=d;
+  const w=d.find(([m])=>m.img)||d[0];showDose(d.map(([m])=>m.name).join('، '),fmt12(w[1]),w[0].img||null)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoDue,300)});
+addEventListener('pageshow',()=>setTimeout(autoDue,300));setTimeout(autoDue,600);setInterval(()=>{if(document.visibilityState==='visible')autoDue()},30000);
+
 // install help
 let deferredPrompt=null;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if(!standalone)$('instBtn').classList.remove('hide');
