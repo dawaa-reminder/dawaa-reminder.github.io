@@ -42,6 +42,16 @@ textarea{min-height:110px;direction:ltr;text-align:left}
 .status.on{display:block}
 .status.err{color:var(--acc)}
 #okMsg{position:fixed;left:16px;right:16px;top:20px;z-index:9999;background:#1a8f4c;color:#fff;font-size:22px;font-weight:800;text-align:center;padding:20px;border-radius:18px;box-shadow:0 8px 30px #0005}
+.today:empty{display:none}.today{margin:12px 0;border:2px solid #0b5fd9;border-radius:16px;padding:10px;background:#f3f8ff}
+.today h3{margin:4px 4px 10px;font-size:20px}
+.trow2{display:flex;align-items:center;gap:12px;width:100%;text-align:right;background:#fff;border:1px solid #d6e2f5;border-radius:14px;padding:8px;margin:6px 0;font:inherit;color:inherit;cursor:pointer}
+.trow2 img,.trow2 .noimg{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:#e8eef8;display:flex;align-items:center;justify-content:center;font-size:30px}
+.trow2 .tn{font-size:19px;font-weight:800}.trow2 .tt{font-size:16px;opacity:.85}
+.trow2 .ts{margin-inline-start:auto;font-size:15px;font-weight:800;padding:6px 10px;border-radius:10px;white-space:nowrap}
+.trow2.now{border:3px solid #d93025;background:#fff4f2}.trow2.now .ts{background:#d93025;color:#fff}
+.trow2.done{opacity:.6}.trow2.done .ts{background:#1a8f4c;color:#fff}
+.trow2.miss .ts{background:#f2b300;color:#000}.trow2.later .ts{background:#e8eef8}
+@media (prefers-color-scheme:dark){.today{background:#0f1e33}.trow2{background:#16263d;border-color:#2a3d5c}}
 .links{display:flex;flex-direction:column;gap:10px}.links a{display:block;text-align:center;text-decoration:none;font-size:20px;font-weight:700;padding:16px;border-radius:14px;background:#0b5fd9;color:#fff}.links a.done{background:#1a8f4c}
 .photo input{display:none}.pbox{display:flex;align-items:center;justify-content:center;min-height:90px;border:2px dashed var(--line);border-radius:14px;font-weight:400;color:var(--mute);overflow:hidden}.pbox img{max-height:160px;max-width:100%;border-radius:10px}
 .ringov.blue{background:rgba(11,95,217,.96)}.dhello{font-size:22px;font-weight:700;margin-bottom:12px}.dimg{display:block;max-width:80vw;max-height:42vh;margin:0 auto 10px;border-radius:16px;border:4px solid #fff;object-fit:contain;background:#fff}.dimg.hide{display:none}.dtime{font-size:18px;margin:-8px 0 18px;opacity:.9}
@@ -98,6 +108,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
 <section id="v-scan">
   <button id="instBtn" class="ghost instbtn hide">📲 ثبّت التطبيق على شاشة التلفون</button>
   <button class="addrem" data-open-rem>⏰ أضف تنبيه دواء</button>
+  <div class="today" data-today></div>
   <label class="drop" id="drop" for="file">
     <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--pri)" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="4"/></svg>
     <b>صوّر الوصفة أو اختر صورة</b>
@@ -131,6 +142,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
 <section id="v-meds" class="hide">
   <h2>أدويتي</h2>
   <button class="addrem" data-open-rem>⏰ أضف تنبيه دواء</button>
+  <div class="today" data-today></div>
   <div id="meds"></div>
   <div class="row">
     <button id="ics" class="ghost">ما طلعت نافذة التقويم؟ اضغط هنا</button>
@@ -152,7 +164,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
   </details>
 </section>
 
-<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٥)</b></p>
+<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٦)</b></p>
 </main>
 
 <div id="rem" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="remH">
@@ -257,7 +269,7 @@ const MEAL={any:'بأي وقت',before:'قبل الأكل',after:'بعد الأ�
 // ---- storage ----
 const KEY='rxreader.meds.v1';
 let saved=[];try{saved=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){saved=[]}
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}try{renderToday()}catch(e){}};
 
 // ---- views ----
 let items=[];
@@ -379,13 +391,29 @@ let remImg=null,remThumb=null;
 $('remPhoto').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{remImg=await toJpeg(f,640,0.75);remThumb=await toJpeg(f,180,0.6);$('remPhotoBox').innerHTML='<img alt="صورة الدواء" src="'+remImg+'">'}catch(err){remImg=remThumb=null}});
 document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{remImg=remThumb=null;$('remPhotoBox').textContent='📷 صوّر الدواء أو اختر صورة'}));
 function showDose(name,time,img){$('doseName').textContent=name;$('doseTime').textContent=time?'الوقت: '+time:'';const im=$('doseImg');if(img){im.src=img;im.classList.remove('hide')}else im.classList.add('hide');$('dose').classList.remove('hide')}
-$('doseOk').addEventListener('click',()=>{for(const [m,c] of shownDue){try{localStorage.setItem(takenKey(m,c),'1')}catch(e){}}shownDue=[];$('dose').classList.add('hide');history.replaceState(null,'',location.pathname)});
+$('doseOk').addEventListener('click',()=>{for(const [m,c] of shownDue){try{localStorage.setItem(takenKey(m,c),'1')}catch(e){}}shownDue=[];$('dose').classList.add('hide');renderToday();history.replaceState(null,'',location.pathname)});
 function fromHash(){if(location.hash==='#due'){const dd=dueNow();if(dd.length){shownDue=dd;const w=dd.find(([m])=>m.img)||dd[0];showDose(dd.map(([m])=>m.name).join('، '),fmt12(w[1]),w[0].img||null);return}const n=new Date(),now=n.getHours()*60+n.getMinutes();const due=saved.filter(m=>!m.prn&&m.clock.some(c=>{const [h,mi]=c.split(':').map(Number);let d=Math.abs(h*60+mi-now);d=Math.min(d,1440-d);return d<=20}));
     if(due.length){const w=due.find(m=>m.img);showDose(due.map(m=>m.name).join('، '),due[0].clock.find(Boolean),w?w.img:null)}else showDose('افتح «أدويتي» حتى تشوف علاجك','',null);return}
   if(!location.hash.startsWith('#dose='))return;const p=new URLSearchParams(location.hash.slice(1));const id=p.get('dose'),m=saved.find(x=>x.id===id);const i=p.get('i');showDose(p.get('n')||(m&&m.name)||'الدواء',p.get('t')||'',(m&&m.img)||(i?'data:image/jpeg;base64,'+i:null))}
 window.addEventListener('hashchange',fromHash);setTimeout(fromHash,0);
 // ---- when the app is opened around a dose time, show the medicine photo right away ----
 let shownDue=[];
+// ---- "today's medicines": every dose today with its photo, name, time and status ----
+function renderToday(){const n=new Date(),now=n.getHours()*60+n.getMinutes(),rows=[];
+  for(const m of saved){if(m.prn)continue;if(m.days>0&&m.start){const end=new Date(m.start+'T00:00');end.setDate(end.getDate()+m.days);if(n>=end)continue}
+    for(const c of m.clock||[]){const [h,mi]=c.split(':').map(Number);rows.push({m,c,d:now-(h*60+mi)})}}
+  rows.sort((a,b)=>a.c.localeCompare(b.c));
+  document.querySelectorAll('[data-today]').forEach(box=>{box.innerHTML='';if(!rows.length)return;
+    const h=document.createElement('h3');h.textContent='💊 أدوية اليوم';box.appendChild(h);
+    for(const r of rows){let tk=false;try{tk=!!localStorage.getItem(takenKey(r.m,r.c))}catch(e){}
+      const st=tk?['done','✅ أخذته']:(r.d>=-15&&r.d<=90)?['now','🔔 هسه']:(r.d>90)?['miss','⚠️ فاتك']:['later','⏳ بعدين'];
+      const b=document.createElement('button');b.type='button';b.className='trow2 '+st[0];
+      const src=r.m.thumb||r.m.img;let pic;if(src){pic=document.createElement('img');pic.src=src;pic.alt='صورة الدواء'}else{pic=document.createElement('span');pic.className='noimg';pic.textContent='💊'}
+      const tx=document.createElement('div');const nm=document.createElement('div');nm.className='tn';nm.textContent=r.m.name;const tm=document.createElement('div');tm.className='tt';tm.textContent='الساعة '+fmt12(r.c);tx.append(nm,tm);
+      const s=document.createElement('span');s.className='ts';s.textContent=st[1];b.append(pic,tx,s);
+      b.addEventListener('click',()=>{shownDue=[[r.m,r.c]];showDose(r.m.name,fmt12(r.c),r.m.img||r.m.thumb||null)});box.appendChild(b)}})}
+setTimeout(renderToday,0);setInterval(renderToday,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renderToday()});
+
 function takenKey(m,c){return 'rxTaken:'+m.id+'|'+c+'|'+ymd(new Date())}
 function dueNow(){const n=new Date(),now=n.getHours()*60+n.getMinutes(),today=ymd(n),out=[];
   for(const m of saved){if(m.prn)continue;
