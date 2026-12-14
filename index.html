@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قارئ الوصفة الطبية</title>
+<meta name="theme-color" content="#0b5fd9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="قارئ الوصفة">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="description" content="A phone-friendly Arabic web app that reads a photo of a handwritten medical prescription, corrects the medicine names against a built-in list of 161 drugs, and works out dose, frequency and duration. The user reviews and edits each medicine, saves it to a personal list, and adds dose reminders to the iPhone Calendar. Similar to a pill reminder or medication tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#111827,#e8ecf2);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#e3e7ee,#262c36);--card:light-dark(#f4f6fa,#171b22);--pri:light-dark(#0b5fd9,#4c8dff);--pri-ink:#fff;--acc:light-dark(#d92d3a,#ff6b74);--ok:light-dark(#0f7a4a,#3ecf8e);--warn:light-dark(#b35c00,#f5a524)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,"Segoe UI",Tahoma,sans-serif;overflow-x:clip;padding-bottom:84px}
+header{background:var(--pri);color:var(--pri-ink);padding:22px 16px 26px}
+header .in,main{max-width:720px;margin:0 auto}
+h1{font-size:30px;line-height:1.1;margin:0 0 6px;font-weight:700}
+header p{margin:0;opacity:.9;font-size:15px}
+main{padding:16px}
+h2{font-size:21px;margin:22px 0 10px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+button,.btn{font:inherit;font-weight:600;min-height:46px;padding:10px 18px;border-radius:12px;border:0;background:var(--pri);color:var(--pri-ink);cursor:pointer}
+button.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--acc);border:1px solid var(--acc);min-height:40px;padding:6px 12px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--pri);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+textarea{min-height:110px;direction:ltr;text-align:left}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:42vh;border:2px dashed var(--pri);border-radius:18px;background:var(--card);cursor:pointer;padding:18px;text-align:center}
+.drop img{max-width:100%;max-height:50vh;border-radius:12px}
+.drop b{font-size:19px}
+.drop small{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.row>*{flex:1 1 160px}
+.status{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--card);display:none}
+.status.on{display:block}
+.status.err{color:var(--acc)}
+.photo input{display:none}.pbox{display:flex;align-items:center;justify-content:center;min-height:90px;border:2px dashed var(--line);border-radius:14px;font-weight:400;color:var(--mute);overflow:hidden}.pbox img{max-height:160px;max-width:100%;border-radius:10px}
+.ringov.blue{background:rgba(11,95,217,.96)}.dhello{font-size:22px;font-weight:700;margin-bottom:12px}.dimg{display:block;max-width:80vw;max-height:42vh;margin:0 auto 10px;border-radius:16px;border:4px solid #fff;object-fit:contain;background:#fff}.dimg.hide{display:none}.dtime{font-size:18px;margin:-8px 0 18px;opacity:.9}
+.ringov.blue button{color:#0b5fd9}.instbtn{width:100%;margin:0 0 12px}.shr{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px}
+
+.addrem{width:100%;font-size:20px;padding:18px;margin:0 0 16px;background:#0b5fd9;color:#fff;border-radius:16px;box-shadow:0 4px 14px rgba(11,95,217,.35)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:90}.modal.hide{display:none}
+.sheet{background:var(--bg,#fff);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto}
+.sheet label{display:flex;flex-direction:column;gap:6px;font-weight:600}.sheet h2{margin:0}
+.sheet input[type=time]{font-size:24px;text-align:center;min-height:56px}
+.sheet .go{font-size:20px;padding:16px;background:#0b5fd9;color:#fff}.sheet.center{text-align:center;align-items:stretch}.biglbl{font-size:20px;line-height:1.7;margin:0}
+.trow{display:flex;gap:8px;align-items:center}.trow button{flex:0 0 auto}
+
+.status.big{font-size:18px;line-height:1.7;border:2px solid #0b5fd9}
+.alarmbox{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.alarmbox h3{margin:0 0 6px}
+.ringov{position:fixed;inset:0;background:rgba(200,20,40,.92);display:flex;align-items:center;justify-content:center;z-index:99}.ringov.hide{display:none}.ringcard{text-align:center;color:#fff;padding:24px}.bell{font-size:90px;animation:sh .5s infinite}.ringtxt{font-size:24px;font-weight:700;margin:12px 0 22px}.ringcard button{background:#fff;color:#c8142a;font-size:20px;padding:16px 24px}@keyframes sh{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(15deg)}}
+details{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--bg)}
+.card.off{opacity:.55}
+.ch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ch .name{font-size:20px;font-weight:700;flex:1 1 auto}
+.badge{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.badge.hi{color:var(--ok);border-color:var(--ok)}.badge.mid{color:var(--warn);border-color:var(--warn)}.badge.lo{color:var(--acc);border-color:var(--acc)}
+.raw{font-size:13px;color:var(--mute);margin:6px 0 10px;white-space:pre-wrap;direction:ltr;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.times{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.times input{width:auto;flex:1 1 110px}
+.inc{display:flex;align-items:center;gap:8px;font-weight:600}
+.inc input{width:22px;height:22px;min-height:0}
+.med{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}
+.pill{width:46px;height:46px;border-radius:14px;background:var(--pri);display:grid;place-items:center}
+.med .t{font-weight:700;font-size:18px}
+.med .s{font-size:14px;color:var(--mute)}
+.next{color:var(--pri);font-weight:600;font-size:14px}
+.empty{color:var(--mute);padding:20px 0}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+nav{position:fixed;inset:auto 0 0 0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:transparent;color:var(--mute);border-radius:10px}
+nav button[aria-current=page]{color:var(--pri);background:var(--card)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:no-preference){.spin{display:inline-block;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>قارئ الوصفة الطبية</h1>
+<p>صوّر الوصفة، وراجع الأدوية، وخلّي التذكيرات بتقويم الآيفون.</p>
+</div></header>
+
+<main>
+<section id="v-scan">
+  <button id="instBtn" class="ghost instbtn hide">📲 ثبّت التطبيق على شاشة التلفون</button>
+  <button class="addrem" data-open-rem>⏰ أضف تنبيه دواء</button>
+  <label class="drop" id="drop" for="file">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--pri)" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="4"/></svg>
+    <b>صوّر الوصفة أو اختر صورة</b>
+    <small>خلّي الورقة تملي الصورة، وبإضاءة زينة</small>
+    <img id="preview" class="hide" alt="صورة الوصفة">
+  </label>
+  <input id="file" type="file" accept="image/*" class="hide">
+  <div class="row">
+    <button id="read" disabled>اقرأ الوصفة</button>
+    <button id="demo" class="ghost">جرّب وصفة مثال</button>
+  </div>
+  <div id="status" class="status" role="status"></div>
+  <details>
+    <summary>أو اكتب نص الوصفة بنفسك</summary>
+    <p class="note" style="margin-top:6px">كل دواء بسطر، مثل: <span class="ltr">Amoxil 500mg 1x3 for 7 days</span></p>
+    <textarea id="text" placeholder="Panadol 500mg 1x3 p.c"></textarea>
+    <div class="row"><button id="parse" class="ghost">حلّل النص</button></div>
+  </details>
+</section>
+
+<section id="v-review" class="hide">
+  <h2>راجع الأدوية</h2>
+  <p class="note" style="margin-top:0">تأكد من كل دواء وعدّل أي شي غلط قبل الحفظ.</p>
+  <div id="items"></div>
+  <div class="row">
+    <button id="save">احفظ وفعّل التنبيه 🔔</button>
+    <button id="back" class="ghost">رجوع</button>
+  </div>
+</section>
+
+<section id="v-meds" class="hide">
+  <h2>أدويتي</h2>
+  <button class="addrem" data-open-rem>⏰ أضف تنبيه دواء</button>
+  <div id="meds"></div>
+  <div class="row">
+    <button id="ics" class="ghost">ما طلعت نافذة التقويم؟ اضغط هنا</button>
+  </div>
+  <div id="icsStatus" class="status" role="status"></div>
+  <details class="alarmbox">
+    <summary><b>تجربة التنبيه</b></summary>
+    <p class="note"><b>1. تنبيه التقويم</b> يوصل حتى لو التطبيق مسدود. اضغط الزر، وبعدين "إضافة الكل" بنافذة التقويم، وانتظر دقيقتين.</p>
+    <div class="row"><button id="testCal" class="ghost">جرّب تنبيه التقويم بعد دقيقتين</button></div>
+    <p class="note"><b>2. جرس داخل التطبيق</b> يدق بصوت عالي بوقت كل جرعة، بس لازم التطبيق يبقى مفتوح والشاشة شغالة.</p>
+    <div class="row"><button id="ringNow" class="ghost">اسمع الجرس هسه</button><button id="armBell" class="ghost">شغّل الجرس للجرعات</button></div>
+    <div id="bellStatus" class="status" role="status"></div>
+  </details>
+  <details id="icsBox" class="hide">
+    <summary>نص ملف التقويم</summary>
+    <p class="note">إذا التنزيل ما اشتغل، انسخ النص واحفظه بملف اسمه <span class="ltr">reminders.ics</span>.</p>
+    <textarea id="icsText" readonly></textarea>
+    <div class="row"><button id="copyIcs" class="ghost">نسخ</button></div>
+  </details>
+</section>
+
+<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ.</p>
+</main>
+
+<div id="rem" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="remH">
+ <form id="remForm" class="sheet">
+  <h2 id="remH">⏰ تنبيه دواء جديد</h2>
+  <label class="photo">📷 صورة الدواء (أفضل شي)
+   <input id="remPhoto" type="file" accept="image/*">
+   <span id="remPhotoBox" class="pbox">📷 صوّر الدواء أو اختر صورة</span></label>
+  <label>اسم الدواء (اختياري)<input id="remName" placeholder="مثلًا: بنادول" autocomplete="off"></label>
+  <label>وقت التنبيه</label>
+  <div id="remTimes"></div>
+  <button type="button" id="remMore" class="ghost">+ وقت ثاني باليوم</button>
+  <label>كم يوم؟
+   <select id="remDays"><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="5">5 أيام</option><option value="7" selected>أسبوع</option><option value="14">أسبوعين</option><option value="30">شهر</option><option value="0">مستمر</option></select></label>
+  <button type="submit" class="go">🔔 فعّل التنبيه</button>
+  <button type="button" id="remClose" class="ghost">إلغاء</button>
+  <p class="note">بعد ما تضغط «فعّل التنبيه» تطلع نافذة التقويم، اضغط فيها «إضافة الكل».</p>
+ </form>
+</div>
+<div id="remDone" class="modal hide" role="alertdialog" aria-modal="true">
+ <div class="sheet center">
+  <div style="font-size:64px">📅</div>
+  <h2>خطوة أخيرة</h2>
+  <p class="biglbl">بالنافذة اللي طلعت، اضغط<br><b>«إضافة الكل»</b> فوق</p>
+  <p class="note">وإذا ما طلعت نافذة، اضغط الزر هذا:</p>
+  <button id="remAgain" class="ghost">افتح التقويم مرة ثانية</button>
+  <button id="remOk" class="go">تمام، ضفته ✅</button>
+ </div>
+</div>
+<div id="dose" class="ringov blue hide" role="alertdialog" aria-modal="true" aria-labelledby="doseName"><div class="ringcard">
+  <div class="dhello">هذا علاجك هسه 💊</div>
+  <img id="doseImg" class="dimg hide" alt="صورة الدواء">
+  <div id="doseName" class="ringtxt"></div>
+  <div id="doseTime" class="dtime"></div>
+  <button id="doseOk">أخذته ✅</button></div></div>
+<div id="install" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="instH"><div class="sheet center">
+  <div style="font-size:56px">📲</div><h2 id="instH">ثبّت التطبيق على الشاشة</h2>
+  <div id="instIos" class="hide"><p class="biglbl">1. اضغط زر <b>المشاركة</b> <span class="shr">⬆️</span> تحت بـ Safari<br>2. اختر <b>«إضافة إلى الشاشة الرئيسية»</b><br>3. اضغط <b>«إضافة»</b></p></div>
+  <div id="instAnd" class="hide"><p class="biglbl">اضغط الزر تحت، وبعدين <b>«تثبيت»</b></p><button id="instGo" class="go">ثبّت هسه</button></div>
+  <div id="instOther" class="hide"><p class="biglbl">افتح قائمة المتصفح ⋮ واختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b></p></div>
+  <button id="instClose" class="ghost">تمام</button></div></div>
+<div id="ring" class="ringov hide" role="alertdialog" aria-live="assertive"><div class="ringcard"><div class="bell">🔔</div><img id="ringImg" class="dimg hide" alt="صورة الدواء"><div id="ringTxt" class="ringtxt">وقت الدواء</div><button id="stopRing">أخذته، وگّف الجرس</button></div></div>
+<nav>
+  <button id="t-scan" aria-current="page">قراءة وصفة</button>
+  <button id="t-meds">أدويتي</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script id="medsData" type="application/json">[[1,"Paracetamol",["Panadol","Revanin","Acetaminophen","Tylenol","Adol"],["500 mg","1 g","120 mg/5 ml"],"tab","1x3","Analgesic"],[2,"Ibuprofen",["Brufen","Advil","Nurofen"],["200 mg","400 mg","600 mg"],"tab","1x3","NSAID"],[3,"Diclofenac",["Voltaren","Cataflam","Olfen"],["25 mg","50 mg","75 mg"],"tab","1x2","NSAID"],[4,"Meloxicam",["Mobic"],["7.5 mg","15 mg"],"tab","1x1","NSAID"],[5,"Naproxen",["Naprosyn"],["250 mg","500 mg"],"tab","1x2","NSAID"],[6,"Celecoxib",["Celebrex"],["100 mg","200 mg"],"cap","1x2","NSAID"],[7,"Mefenamic Acid",["Ponstan"],["250 mg","500 mg"],"cap","1x3","NSAID"],[8,"Aspirin",["Aspocid","Jusprin","Aspegic"],["75 mg","81 mg","100 mg","300 mg"],"tab","1x1","Antiplatelet"],[9,"Tramadol",["Tramal"],["50 mg","100 mg"],"cap","1x2","Analgesic"],[10,"Orphenadrine",["Norgesic"],["35 mg"],"tab","1x3","Muscle relaxant"],[11,"Methocarbamol",["Robaxin"],["500 mg","750 mg"],"tab","1x3","Muscle relaxant"],[12,"Baclofen",["Lioresal"],["10 mg","25 mg"],"tab","1x3","Muscle relaxant"],[13,"Tizanidine",["Sirdalud"],["2 mg","4 mg"],"tab","1x2","Muscle relaxant"],[14,"Amoxicillin",["Amoxil","Amoxi","Ospamox"],["250 mg","500 mg","1 g"],"cap","1x3","Antibiotic"],[15,"Amoxicillin Clavulanate",["Augmentin","Amoclan","Clavamox"],["375 mg","625 mg","1 g"],"tab","1x2","Antibiotic"],[16,"Ampicillin",["Penbritin"],["250 mg","500 mg"],"cap","1x4","Antibiotic"],[17,"Azithromycin",["Zithromax","Azomax","Azro"],["250 mg","500 mg"],"tab","1x1","Antibiotic"],[18,"Clarithromycin",["Klacid"],["250 mg","500 mg"],"tab","1x2","Antibiotic"],[19,"Erythromycin",["Erythrocin"],["250 mg","500 mg"],"tab","1x4","Antibiotic"],[20,"Ciprofloxacin",["Ciprobay","Cipro","Ciprocin"],["250 mg","500 mg","750 mg"],"tab","1x2","Antibiotic"],[21,"Levofloxacin",["Tavanic","Levoxin"],["250 mg","500 mg","750 mg"],"tab","1x1","Antibiotic"],[22,"Moxifloxacin",["Avelox"],["400 mg"],"tab","1x1","Antibiotic"],[23,"Metronidazole",["Flagyl"],["250 mg","500 mg"],"tab","1x3","Antibiotic"],[24,"Cephalexin",["Keflex","Ceporex"],["250 mg","500 mg"],"cap","1x4","Antibiotic"],[25,"Cefuroxime",["Zinnat"],["250 mg","500 mg"],"tab","1x2","Antibiotic"],[26,"Cefixime",["Suprax","Ximacef"],["200 mg","400 mg"],"cap","1x1","Antibiotic"],[27,"Cefadroxil",["Duricef"],["500 mg","1 g"],"cap","1x2","Antibiotic"],[28,"Ceftriaxone",["Rocephin","Triaxone"],["500 mg","1 g"],"inj","1x1","Antibiotic"],[29,"Doxycycline",["Vibramycin","Doxy"],["100 mg"],"cap","1x2","Antibiotic"],[30,"Clindamycin",["Dalacin"],["150 mg","300 mg"],"cap","1x3","Antibiotic"],[31,"Nitrofurantoin",["Macrodantin","Furadantin"],["50 mg","100 mg"],"cap","1x4","Antibiotic"],[32,"Co-trimoxazole",["Septrin","Bactrim","Trimethoprim Sulfamethoxazole"],["480 mg","960 mg"],"tab","1x2","Antibiotic"],[33,"Fluconazole",["Diflucan"],["50 mg","150 mg"],"cap","1x1","Antifungal"],[34,"Itraconazole",["Sporanox"],["100 mg"],"cap","1x1","Antifungal"],[35,"Terbinafine",["Lamisil"],["250 mg"],"tab","1x1","Antifungal"],[36,"Clotrimazole",["Canesten"],["1 %"],"cream","1x2","Antifungal"],[37,"Nystatin",["Mycostatin"],["100000 IU/ml"],"susp","1x4","Antifungal"],[38,"Acyclovir",["Zovirax"],["200 mg","400 mg","800 mg"],"tab","1x5","Antiviral"],[39,"Valacyclovir",["Valtrex"],["500 mg","1 g"],"tab","1x2","Antiviral"],[40,"Mebendazole",["Vermox"],["100 mg"],"tab","1x2","Anthelmintic"],[41,"Albendazole",["Zentel"],["200 mg","400 mg"],"tab","1x1","Anthelmintic"],[42,"Omeprazole",["Losec","Omez","Gasec"],["20 mg","40 mg"],"cap","1x1","PPI"],[43,"Esomeprazole",["Nexium","Esopral"],["20 mg","40 mg"],"tab","1x1","PPI"],[44,"Pantoprazole",["Controloc","Protonix","Pantozol"],["20 mg","40 mg"],"tab","1x1","PPI"],[45,"Lansoprazole",["Lanzor","Prevacid"],["15 mg","30 mg"],"cap","1x1","PPI"],[46,"Rabeprazole",["Pariet"],["10 mg","20 mg"],"tab","1x1","PPI"],[47,"Famotidine",["Pepcid","Antodine"],["20 mg","40 mg"],"tab","1x2","H2 blocker"],[48,"Ranitidine",["Zantac"],["150 mg","300 mg"],"tab","1x2","H2 blocker"],[49,"Domperidone",["Motilium"],["10 mg"],"tab","1x3","Antiemetic"],[50,"Metoclopramide",["Plasil","Primperan"],["10 mg"],"tab","1x3","Antiemetic"],[51,"Ondansetron",["Zofran"],["4 mg","8 mg"],"tab","1x2","Antiemetic"],[52,"Hyoscine Butylbromide",["Buscopan"],["10 mg"],"tab","1x3","Antispasmodic"],[53,"Mebeverine",["Duspatalin","Colospasmin"],["135 mg","200 mg"],"tab","1x3","Antispasmodic"],[54,"Drotaverine",["No-Spa"],["40 mg","80 mg"],"tab","1x3","Antispasmodic"],[55,"Loperamide",["Imodium"],["2 mg"],"cap","1x2","Antidiarrheal"],[56,"Lactulose",["Duphalac"],["10 g/15 ml"],"syr","1x2","Laxative"],[57,"Bisacodyl",["Dulcolax"],["5 mg"],"tab","1x1","Laxative"],[58,"Simethicone",["Disflatyl","Espumisan"],["40 mg","80 mg"],"tab","1x3","Antiflatulent"],[59,"Oral Rehydration Salts",["ORS"],["sachet"],"sachet","1x3","Electrolyte"],[60,"Metformin",["Glucophage","Glucomet"],["500 mg","850 mg","1000 mg"],"tab","1x2","Antidiabetic"],[61,"Glibenclamide",["Daonil","Euglucon"],["5 mg"],"tab","1x1","Antidiabetic"],[62,"Gliclazide",["Diamicron"],["30 mg","60 mg","80 mg"],"tab","1x1","Antidiabetic"],[63,"Glimepiride",["Amaryl"],["1 mg","2 mg","3 mg","4 mg"],"tab","1x1","Antidiabetic"],[64,"Sitagliptin",["Januvia"],["50 mg","100 mg"],"tab","1x1","Antidiabetic"],[65,"Vildagliptin",["Galvus"],["50 mg"],"tab","1x2","Antidiabetic"],[66,"Sitagliptin Metformin",["Janumet"],["50/500 mg","50/1000 mg"],"tab","1x2","Antidiabetic"],[67,"Vildagliptin Metformin",["Galvus Met"],["50/500 mg","50/850 mg","50/1000 mg"],"tab","1x2","Antidiabetic"],[68,"Pioglitazone",["Actos"],["15 mg","30 mg"],"tab","1x1","Antidiabetic"],[69,"Empagliflozin",["Jardiance"],["10 mg","25 mg"],"tab","1x1","Antidiabetic"],[70,"Dapagliflozin",["Forxiga"],["5 mg","10 mg"],"tab","1x1","Antidiabetic"],[71,"Insulin Glargine",["Lantus","Toujeo"],["100 IU/ml"],"inj","1x1","Insulin"],[72,"Amlodipine",["Norvasc","Amlor"],["5 mg","10 mg"],"tab","1x1","Antihypertensive"],[73,"Nifedipine",["Adalat"],["10 mg","20 mg","30 mg"],"tab","1x2","Antihypertensive"],[74,"Atenolol",["Tenormin"],["25 mg","50 mg","100 mg"],"tab","1x1","Beta blocker"],[75,"Bisoprolol",["Concor"],["2.5 mg","5 mg","10 mg"],"tab","1x1","Beta blocker"],[76,"Metoprolol",["Betaloc","Lopressor"],["25 mg","50 mg","100 mg"],"tab","1x2","Beta blocker"],[77,"Propranolol",["Inderal"],["10 mg","40 mg"],"tab","1x2","Beta blocker"],[78,"Carvedilol",["Dilatrend"],["6.25 mg","12.5 mg","25 mg"],"tab","1x2","Beta blocker"],[79,"Captopril",["Capoten"],["25 mg","50 mg"],"tab","1x2","ACE inhibitor"],[80,"Enalapril",["Renitec"],["5 mg","10 mg","20 mg"],"tab","1x1","ACE inhibitor"],[81,"Lisinopril",["Zestril"],["5 mg","10 mg","20 mg"],"tab","1x1","ACE inhibitor"],[82,"Ramipril",["Tritace"],["2.5 mg","5 mg","10 mg"],"tab","1x1","ACE inhibitor"],[83,"Losartan",["Cozaar"],["50 mg","100 mg"],"tab","1x1","ARB"],[84,"Valsartan",["Diovan"],["80 mg","160 mg"],"tab","1x1","ARB"],[85,"Candesartan",["Atacand"],["8 mg","16 mg"],"tab","1x1","ARB"],[86,"Telmisartan",["Micardis"],["40 mg","80 mg"],"tab","1x1","ARB"],[87,"Irbesartan",["Aprovel"],["150 mg","300 mg"],"tab","1x1","ARB"],[88,"Hydrochlorothiazide",["Esidrex"],["12.5 mg","25 mg"],"tab","1x1","Diuretic"],[89,"Indapamide",["Natrilix"],["1.5 mg","2.5 mg"],"tab","1x1","Diuretic"],[90,"Furosemide",["Lasix"],["20 mg","40 mg"],"tab","1x1","Diuretic"],[91,"Spironolactone",["Aldactone"],["25 mg","50 mg","100 mg"],"tab","1x1","Diuretic"],[92,"Atorvastatin",["Lipitor","Atorva"],["10 mg","20 mg","40 mg","80 mg"],"tab","1x1","Statin"],[93,"Rosuvastatin",["Crestor"],["5 mg","10 mg","20 mg"],"tab","1x1","Statin"],[94,"Simvastatin",["Zocor"],["10 mg","20 mg","40 mg"],"tab","1x1","Statin"],[95,"Clopidogrel",["Plavix"],["75 mg"],"tab","1x1","Antiplatelet"],[96,"Warfarin",["Coumadin"],["1 mg","3 mg","5 mg"],"tab","1x1","Anticoagulant"],[97,"Rivaroxaban",["Xarelto"],["10 mg","15 mg","20 mg"],"tab","1x1","Anticoagulant"],[98,"Apixaban",["Eliquis"],["2.5 mg","5 mg"],"tab","1x2","Anticoagulant"],[99,"Digoxin",["Lanoxin"],["0.25 mg"],"tab","1x1","Cardiac"],[100,"Isosorbide Mononitrate",["Imdur","Monomak"],["20 mg","40 mg","60 mg"],"tab","1x1","Antianginal"],[101,"Trimetazidine",["Vastarel"],["35 mg"],"tab","1x2","Antianginal"],[102,"Salbutamol",["Ventolin"],["2 mg","4 mg","100 mcg"],"inhaler","1x3","Bronchodilator"],[103,"Montelukast",["Singulair"],["4 mg","5 mg","10 mg"],"tab","1x1","Antiasthmatic"],[104,"Budesonide",["Pulmicort"],["200 mcg"],"inhaler","1x2","Corticosteroid"],[105,"Fluticasone Salmeterol",["Seretide"],["250 mcg","500 mcg"],"inhaler","1x2","Antiasthmatic"],[106,"Budesonide Formoterol",["Symbicort"],["160/4.5 mcg"],"inhaler","1x2","Antiasthmatic"],[107,"Theophylline",["Theodur"],["200 mg","300 mg"],"tab","1x2","Bronchodilator"],[108,"Ambroxol",["Mucosolvan"],["30 mg"],"tab","1x3","Mucolytic"],[109,"Bromhexine",["Bisolvon"],["8 mg"],"tab","1x3","Mucolytic"],[110,"Acetylcysteine",["Fluimucil","ACC"],["200 mg","600 mg"],"sachet","1x1","Mucolytic"],[111,"Dextromethorphan",["Tussifan"],["15 mg/5 ml"],"syr","1x3","Antitussive"],[112,"Cetirizine",["Zyrtec","Zyrtal"],["10 mg"],"tab","1x1","Antihistamine"],[113,"Levocetirizine",["Xyzal"],["5 mg"],"tab","1x1","Antihistamine"],[114,"Loratadine",["Claritine","Clarityne"],["10 mg"],"tab","1x1","Antihistamine"],[115,"Desloratadine",["Aerius"],["5 mg"],"tab","1x1","Antihistamine"],[116,"Fexofenadine",["Telfast"],["120 mg","180 mg"],"tab","1x1","Antihistamine"],[117,"Chlorpheniramine",["Piriton","Allergyl"],["4 mg"],"tab","1x3","Antihistamine"],[118,"Prednisolone",["Predo"],["5 mg","20 mg"],"tab","1x1","Corticosteroid"],[119,"Dexamethasone",["Decadron","Dexa"],["0.5 mg","4 mg"],"tab","1x1","Corticosteroid"],[120,"Methylprednisolone",["Medrol"],["4 mg","16 mg"],"tab","1x1","Corticosteroid"],[121,"Hydrocortisone",["Cortef"],["1 %"],"cream","1x2","Corticosteroid"],[122,"Betamethasone",["Betnovate","Celestone"],["0.1 %"],"cream","1x2","Corticosteroid"],[123,"Mometasone",["Elocon","Nasonex"],["0.1 %","50 mcg"],"cream","1x1","Corticosteroid"],[124,"Fusidic Acid",["Fucidin"],["2 %"],"cream","1x3","Topical antibiotic"],[125,"Mupirocin",["Bactroban"],["2 %"],"oint","1x3","Topical antibiotic"],[126,"Levothyroxine",["Eltroxin","Euthyrox","Thyroxine"],["25 mcg","50 mcg","100 mcg"],"tab","1x1","Thyroid"],[127,"Carbimazole",["Neo-Mercazole"],["5 mg","20 mg"],"tab","1x3","Antithyroid"],[128,"Allopurinol",["Zyloric"],["100 mg","300 mg"],"tab","1x1","Antigout"],[129,"Colchicine",[],["0.5 mg","1 mg"],"tab","1x2","Antigout"],[130,"Tamsulosin",["Omnic","Flomax"],["0.4 mg"],"cap","1x1","Urology"],[131,"Finasteride",["Proscar"],["5 mg"],"tab","1x1","Urology"],[132,"Gabapentin",["Neurontin"],["300 mg","400 mg"],"cap","1x3","Neuro"],[133,"Pregabalin",["Lyrica"],["75 mg","150 mg"],"cap","1x2","Neuro"],[134,"Carbamazepine",["Tegretol"],["200 mg","400 mg"],"tab","1x2","Antiepileptic"],[135,"Sodium Valproate",["Depakine","Epilim"],["200 mg","500 mg"],"tab","1x2","Antiepileptic"],[136,"Levetiracetam",["Keppra"],["250 mg","500 mg","1000 mg"],"tab","1x2","Antiepileptic"],[137,"Lamotrigine",["Lamictal"],["25 mg","50 mg","100 mg"],"tab","1x1","Antiepileptic"],[138,"Sertraline",["Zoloft","Lustral"],["50 mg","100 mg"],"tab","1x1","Antidepressant"],[139,"Fluoxetine",["Prozac"],["20 mg"],"cap","1x1","Antidepressant"],[140,"Escitalopram",["Cipralex"],["10 mg","20 mg"],"tab","1x1","Antidepressant"],[141,"Amitriptyline",["Tryptizol"],["10 mg","25 mg"],"tab","1x1","Antidepressant"],[142,"Olanzapine",["Zyprexa"],["5 mg","10 mg"],"tab","1x1","Antipsychotic"],[143,"Risperidone",["Risperdal"],["1 mg","2 mg"],"tab","1x2","Antipsychotic"],[144,"Diazepam",["Valium"],["2 mg","5 mg","10 mg"],"tab","1x1","Anxiolytic"],[145,"Alprazolam",["Xanax"],["0.25 mg","0.5 mg"],"tab","1x1","Anxiolytic"],[146,"Betahistine",["Betaserc"],["8 mg","16 mg","24 mg"],"tab","1x3","Antivertigo"],[147,"Cinnarizine",["Stugeron"],["25 mg"],"tab","1x3","Antivertigo"],[148,"Dimenhydrinate",["Dramamine"],["50 mg"],"tab","1x3","Antiemetic"],[149,"Folic Acid",["Folic"],["5 mg"],"tab","1x1","Vitamin"],[150,"Ferrous Sulfate",["Feroglobin","Ferrograd","Iron"],["200 mg"],"tab","1x1","Supplement"],[151,"Calcium Carbonate",["Calcium","Caltrate"],["500 mg","600 mg"],"tab","1x2","Supplement"],[152,"Vitamin D3",["Cholecalciferol","Vit D","D3"],["1000 IU","5000 IU","50000 IU"],"cap","1x1","Vitamin"],[153,"Vitamin B Complex",["Neurobion","Vit B","B Complex"],["tab"],"tab","1x1","Vitamin"],[154,"Vitamin B12",["Cyanocobalamin","Methylcobalamin"],["1000 mcg"],"tab","1x1","Vitamin"],[155,"Vitamin C",["Ascorbic Acid","Redoxon"],["500 mg","1000 mg"],"tab","1x1","Vitamin"],[156,"Zinc",["Zinc Sulfate"],["20 mg","50 mg"],"tab","1x1","Supplement"],[157,"Omega 3",["Fish Oil"],["1000 mg"],"cap","1x1","Supplement"],[158,"Magnesium",["Magnesium Oxide"],["250 mg"],"tab","1x1","Supplement"],[159,"Potassium Chloride",["Slow-K","KCl"],["600 mg"],"tab","1x2","Electrolyte"],[160,"Sildenafil",["Viagra"],["50 mg","100 mg"],"tab","1x1","Urology"],[161,"Oseltamivir",["Tamiflu"],["75 mg"],"cap","1x2","Antiviral"]]</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- medicine list ----
+const MEDS=JSON.parse($('medsData').textContent).map(([id,name,aliases,strengths,form,defaultSchedule,category])=>({id,name,aliases,strengths,form,defaultSchedule,category,all:[name,...aliases]}));
+
+// ---- fuzzy matcher (port of lib/services/fuzzy_matcher.dart) ----
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const FOLD={'0':'o','1':'l','i':'l','j':'l','!':'l','|':'l','5':'s','8':'b','6':'b','2':'z','9':'g','q':'g','y':'v','u':'v','k':'c','e':'c','a':'o'};
+const fold=s=>s.replaceAll('rn','m').replaceAll('vv','w').replaceAll('cl','d').replaceAll('ph','f').split('').map(c=>FOLD[c]??c).join('').replaceAll(' ','');
+function lev(a,b){if(a===b)return 0;if(!a.length)return b.length;if(!b.length)return a.length;let p=Array.from({length:b.length+1},(_,i)=>i),c=new Array(b.length+1);for(let i=1;i<=a.length;i++){c[0]=i;for(let j=1;j<=b.length;j++){const k=a[i-1]===b[j-1]?0:1;c[j]=Math.min(c[j-1]+1,p[j]+1,p[j-1]+k)}[p,c]=[c,p]}return p[b.length]}
+const sim=(a,b)=>{const m=Math.max(a.length,b.length);return m===0?1:1-lev(a,b)/m};
+const ENTRIES=[];for(const m of MEDS)for(const n of m.all){const nn=norm(n);if(nn.length>=3)ENTRIES.push({m,name:n,norm:nn})}
+function score(text,name){const a=norm(text),b=norm(name);if(!a||!b)return 0;const s1=sim(a.replaceAll(' ',''),b.replaceAll(' ',''));const s2=sim(fold(a),fold(b));let s=Math.max(s1,s2*0.97);if(a[0]===b[0]&&s<1)s+=0.04;return Math.min(s1===1?1:0.97,s)}
+function matchToken(text){const n=norm(text);if(n.replaceAll(' ','').length<3)return null;let best=null;for(const e of ENTRIES){const dl=Math.abs(e.norm.length-n.length);if(dl>Math.max(3,Math.floor(e.norm.length/2)))continue;const s=score(n,e.name);if(!best||s>best.score)best={m:e.m,name:e.name,input:text,score:s}}if(!best)return null;const need=best.name.length<=6?Math.max(0.72,0.8):0.72;return best.score>=need?best:null}
+function suggestions(text,k=5){const n=norm(text);if(!n)return[];const by=new Map();for(const e of ENTRIES){const s=score(n,e.name);const c=by.get(e.m.id);if(!c||s>c.score)by.set(e.m.id,{m:e.m,name:e.name,score:s})}return[...by.values()].sort((a,b)=>b.score-a.score).slice(0,k)}
+const STOP=new Set('tab tabs tablet tablets cap caps capsule syrup syr susp inj amp cream oint drops daily times after before meal meals food for days day week weeks with every hours night morning once twice the and sig take dr date name age mg ml rx patient hospital doctor clinic address phone tel signature pharmacy diagnosis weight refill street internal medicine specialist consultant surgery center centre medical teaching department private'.split(' '));
+function matchLine(line){const w=line.split(/[\s,;:()/\\]+/).map(x=>x.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'')).filter(Boolean);let best=null;for(let n=1;n<=3;n++)for(let i=0;i+n<=w.length;i++){const ch=w.slice(i,i+n);if(/^\d/.test(ch[0])||STOP.has(ch[0].toLowerCase()))continue;if(n===1&&i>0&&ch[0].length<=3)continue;const r=matchToken(ch.join(' '));if(r){const adj=r.score+(n>1&&r.score>0.9?0.01*n:0);if(!best||adj>best.score)best={...r,score:Math.min(1,adj)}}}return best}
+
+// ---- prescription parser (port of lib/services/prescription_parser.dart) ----
+const RX_STR=/(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?)\s*(mg|mcg|µg|ug|g|gm|ml|iu|%)(?![a-z])/i;
+const RX_DT=/\b(\d(?:[.,]5)?|½)\s*[x×*X]\s*(\d)\b/;
+const RX_DUR=/(?:for|x|×|\*|\/|duration)?\s*(\d{1,3})\s*(days?|d|weeks?|wks?|w|months?|m)\b/gi;
+const FREQ={od:1,qd:1,once:1,daily:1,mane:1,nocte:1,hs:1,bid:2,bd:2,twice:2,q12h:2,tid:3,tds:3,q8h:3,qid:4,qds:4,q6h:4,q4h:6};
+const wordRe=w=>new RegExp('\\b'+w+'\\b');
+const unit=u=>({gm:'g',ug:'mcg','µg':'mcg',iu:'IU'}[u.toLowerCase()]??u.toLowerCase());
+const formOf=f=>f.startsWith('tab')?'tab':f.startsWith('cap')?'cap':(f.startsWith('syr')||f==='susp')?'syr':(f==='inj'||f==='amp')?'inj':f.startsWith('drop')?'drops':(f.startsWith('puff')||f==='inhaler')?'inhaler':f.startsWith('sachet')?'sachet':f;
+function hasDose(line){const l=line.toLowerCase();RX_DUR.lastIndex=0;return RX_DT.test(l)||RX_STR.test(l)||RX_DUR.test(l)||Object.keys(FREQ).some(w=>wordRe(w).test(l))||/\b(a\.?c|p\.?c|prn|before|after|times)\b/.test(l)}
+function details(line,it){const l=line.toLowerCase().replaceAll('×','x');
+  const s=l.match(RX_STR);if(s&&!it.strength)it.strength=s[1].replace(',','.').replace(/ /g,'')+' '+unit(s[2]);
+  const dt=l.match(RX_DT);
+  if(dt){const d=dt[1].replace(',','.');it.dose=d==='½'?0.5:(parseFloat(d)||1);it.times=parseInt(dt[2]);it.freqFound=true}
+  else{for(const [k,v] of Object.entries(FREQ))if(wordRe(k).test(l)){it.times=v;it.freqFound=true;break}
+    const ev=l.match(/every\s*(\d{1,2})\s*h/);if(ev){const h=parseInt(ev[1]);if(h>0&&h<=24){it.times=Math.floor(24/h);it.freqFound=true}}
+    const tm=l.match(/(\d)\s*times/);if(tm){it.times=parseInt(tm[1]);it.freqFound=true}}
+  if(/\b(prn|sos|when needed|as needed)\b/.test(l))it.prn=true;
+  RX_DUR.lastIndex=0;for(const m of l.matchAll(RX_DUR)){const n=parseInt(m[1]),u=m[2];if(u==='m')continue;it.days=u.startsWith('w')?n*7:u.startsWith('month')?n*30:n;break}
+  if(/\b(a\.?\s?c\.?|before (meals?|food|eating))/.test(l))it.meal='before';else if(/\b(p\.?\s?c\.?|after (meals?|food|eating))/.test(l))it.meal='after';
+  const f=l.match(/\b(tabs?|tablets?|caps?|capsules?|syr(up)?|susp|inj|amp|drops?|cream|oint|inhaler|puffs?|sachets?|supp)\b/);if(f)it.form=formOf(f[1]);
+}
+function parse(text){const items=[];for(const raw of text.split(/[\r\n]+/)){const line=raw.trim();if(!line)continue;const m=matchLine(line);
+  if(m){const p=m.m.defaultSchedule.split('x');const it={raw:line,med:m.m,matched:m.input,conf:m.score,strength:'',form:m.m.form,dose:parseFloat(p[0])||1,times:parseInt(p[1])||1,days:null,meal:'any',prn:false,freqFound:false,include:true};details(line,it);it.clock=defTimes(it.times);items.push(it)}
+  else if(items.length&&hasDose(line)){const last=items.at(-1);last.raw+='\n'+line;details(line,last);last.clock=defTimes(last.times)}}
+  return items}
+function defTimes(n){const h=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');const t={0:[],1:[540],2:[540,1260],3:[480,840,1200],4:[480,720,960,1200]}[n];if(t)return t.map(h);const st=Math.floor(960/(n-1));return Array.from({length:n},(_,i)=>h(420+i*st))}
+
+// ---- labels ----
+const FORM={tab:'حبة',cap:'كبسولة',syr:'شراب (مل)',susp:'شراب (مل)',inj:'إبرة',drops:'قطرة',inhaler:'بخّة',sachet:'كيس',cream:'كريم',oint:'مرهم',supp:'تحميلة'};
+const MEAL={any:'بأي وقت',before:'قبل الأكل',after:'بعد الأكل'};
+
+// ---- storage ----
+const KEY='rxreader.meds.v1';
+let saved=[];try{saved=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){saved=[]}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+
+// ---- views ----
+let items=[];
+function show(v){for(const s of ['scan','review','meds'])$('v-'+s).classList.toggle('hide',s!==v);for(const [t,on] of [['t-scan',v!=='meds'],['t-meds',v==='meds']])on?$(t).setAttribute('aria-current','page'):$(t).removeAttribute('aria-current');if(v==='meds')renderMeds();scrollTo(0,0)}
+function status(msg,err){const s=$('status');s.className='status on'+(err?' err':'');s.textContent=msg}
+
+function renderItems(){
+  if(!items.length){$('items').innerHTML='<p class="empty">ما لقيت أدوية بالنص. جرّب صورة أوضح، أو اكتب الأدوية بنفسك.</p>';return}
+  $('items').innerHTML=items.map((it,i)=>{
+    const sug=suggestions(it.matched||it.raw);const opts=[...new Map(sug.map(s=>[s.m.id,s.m])).values()];if(it.med&&!opts.some(o=>o.id===it.med.id))opts.unshift(it.med);
+    const pct=Math.round(it.conf*100),cls=pct>=90?'hi':pct>=78?'mid':'lo';
+    return `<div class="card${it.include?'':' off'}" data-i="${i}">
+      <div class="ch"><label class="inc"><input type="checkbox" data-k="include" ${it.include?'checked':''}> احفظ</label>
+      <span class="name ltr">${esc(it.med?.name)}</span><span class="badge ${cls}">دقة ${pct}%</span></div>
+      <div class="raw">${esc(it.raw)}</div>
+      <div class="grid">
+        <label>الدواء<select data-k="med">${opts.map(o=>`<option value="${o.id}" ${o.id===it.med?.id?'selected':''}>${esc(o.name)}${o.aliases.length?' ('+esc(o.aliases.slice(0,2).join('، '))+')':''}</option>`).join('')}</select></label>
+        <label>التركيز<input data-k="strength" value="${esc(it.strength)}" dir="ltr" placeholder="${esc(it.med?.strengths[0]||'')}"></label>
+        <label>الكمية بكل مرة (${esc(FORM[it.form]||it.form)})<input data-k="dose" type="number" min="0.5" step="0.5" value="${it.dose}"></label>
+        <label>كم مرة باليوم<select data-k="times">${[1,2,3,4,5,6].map(n=>`<option ${n===it.times?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>المدة (أيام، فارغ = مستمر)<input data-k="days" type="number" min="1" value="${it.days??''}"></label>
+        <label>الأكل<select data-k="meal">${Object.entries(MEAL).map(([k,v])=>`<option value="${k}" ${k===it.meal?'selected':''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <div class="times">${it.clock.map((t,j)=>`<input type="time" data-k="clock" data-j="${j}" value="${t}" aria-label="وقت الجرعة ${j+1}">`).join('')}</div>
+      ${it.prn?'<p class="note">عند الحاجة (PRN): ما راح تنضاف له تذكيرات.</p>':''}
+    </div>`}).join('')}
+
+$('items').addEventListener('change',e=>{const el=e.target,card=el.closest('.card');if(!card)return;const it=items[+card.dataset.i],k=el.dataset.k;
+  if(k==='include')it.include=el.checked;
+  else if(k==='med'){it.med=MEDS.find(m=>m.id===+el.value);it.form=it.med.form}
+  else if(k==='strength')it.strength=el.value.trim();
+  else if(k==='dose')it.dose=parseFloat(el.value)||1;
+  else if(k==='times'){it.times=+el.value;it.clock=defTimes(it.times)}
+  else if(k==='days')it.days=el.value?parseInt(el.value):null;
+  else if(k==='meal')it.meal=el.value;
+  else if(k==='clock')it.clock[+el.dataset.j]=el.value;
+  renderItems()});
+
+function toReview(text){items=parse(text);renderItems();show('review')}
+
+// ---- image ----
+let img=null;
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;img=await shrink(f);const p=$('preview');p.src=URL.createObjectURL(img);p.classList.remove('hide');$('read').disabled=false;$('status').className='status'});
+async function shrink(file){try{const bmp=await createImageBitmap(file);const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.88))}catch(e){return file}}
+
+const OCR_CLEAN=t=>t.split(/\n/).map(l=>l.replace(/[^\x20-\x7E½×µ]/g,' ').replace(/\s+/g,' ').trim()).filter(l=>/[A-Za-z]{3}/.test(l)).join('\n');
+async function prep(blob){try{const bmp=await createImageBitmap(blob);const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d');x.drawImage(bmp,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data;for(let i=0;i<p.length;i+=4){let g=0.299*p[i]+0.587*p[i+1]+0.114*p[i+2];g=g>165?255:g<90?0:(g-90)*3.4;p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);return await new Promise(r=>c.toBlob(b=>r(b||blob),'image/png'))}catch(e){return blob}}
+let worker=null;
+async function getWorker(){if(worker)return worker;if(!window.Tesseract)throw new Error('lib');worker=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')status('جاري قراءة الوصفة… '+Math.round(m.progress*100)+'%');else if(/load/.test(m.status))status('أول مرة: جاري تحميل محرك القراءة… '+Math.round((m.progress||0)*100)+'%')}});return worker}
+const UNUSED=`You are reading a photo of a handwritten medical prescription.
+Transcribe ONLY the medicine lines exactly as written, one medicine per line, keeping the doctor's spelling, strength, dose codes (like 1x3, bid, tds), duration (like for 7 days) and meal notes (a.c, p.c).
+Skip the patient name, doctor name, clinic header, dates, phone numbers and signatures.
+Write in Latin letters. Output the lines only: no numbering, no commentary, no translation.
+If you cannot find any medicine, output exactly: NONE`;
+
+$('read').addEventListener('click',async()=>{
+  if(!img)return;
+  const b=$('read');b.disabled=true;status('جاري تجهيز القراءة…');
+  try{const w=await getWorker();const r=await w.recognize(await prep(img));const t=OCR_CLEAN(r.data.text||'');
+    $('text').value=t;
+    if(!t){status('ما گدرت أقرأ نص واضح. جرّب صورة أوضح، أو اكتب الأدوية بنفسك تحت.',true);$('text').closest('details').open=true}
+    else{const its=parse(t);if(its.length){$('status').className='status';toReview(t)}else{status('قريت النص بس ما لقيت أسماء أدوية معروفة. صحّح النص تحت واضغط "حلّل النص".',true);$('text').closest('details').open=true}}
+  }catch(e){status(e.message==='lib'?'محرك القراءة ما تحمّل. تأكد من الإنترنت وجرّب مرة ثانية.':'صار خطأ بالقراءة. جرّب مرة ثانية.',true)}
+  finally{b.disabled=false}});
+
+$('parse').addEventListener('click',()=>{const t=$('text').value.trim();if(t)toReview(t)});
+$('demo').addEventListener('click',()=>{const t='Arnoxil 500mg 1x3 for 7 days\nPanad0l 500 mg tab tid p.c\nLosec 20mg 1x1 a.c for 2 weeks\nVoltaren 50mg bid prn';$('text').value=t;toReview(t)});
+$('back').addEventListener('click',()=>show('scan'));
+
+// ---- save & list ----
+$('save').addEventListener('click',()=>{const now=new Date();const add=items.filter(it=>it.include&&it.med).map(it=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:it.med.name,strength:it.strength,form:it.form,dose:it.dose,times:it.times,clock:[...it.clock],days:it.days,meal:it.meal,prn:it.prn,start:ymd(now),raw:it.raw}));saved=[...saved,...add];persist();items=[];show('meds');
+  if(add.some(m=>!m.prn&&m.clock.length)){try{dlIcs(buildIcs(add),'medicine-reminders.ics')}catch(e){}
+    const s=$('icsStatus');s.className='status on big';s.innerHTML='<b>خطوة أخيرة:</b> طلعتلك نافذة التقويم، اضغط <b>«إضافة الكل»</b> فوق.<br>بعدها يوصلك تنبيه بوقت كل جرعة، حتى لو التطبيق مسدود ✅';}});
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+function endDate(m){if(!m.days)return null;const d=parseYmd(m.start);d.setDate(d.getDate()+m.days);return d}
+function nextDose(m){if(m.prn||!m.clock.length)return null;const now=new Date(),end=endDate(m);for(let day=0;day<2;day++)for(const t of [...m.clock].sort()){const [h,mi]=t.split(':').map(Number);const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+day,h,mi);if(d>now&&(!end||d<end))return d}return null}
+const fmtT=d=>d.toLocaleTimeString('ar-IQ',{hour:'numeric',minute:'2-digit'});
+function renderMeds(){const act=saved.filter(m=>!(endDate(m)&&endDate(m)<=new Date()));
+  $('ics').disabled=!act.some(m=>!m.prn);
+  if(!saved.length){$('meds').innerHTML='<p class="empty">ما عندك أدوية محفوظة بعد. صوّر وصفة حتى تبدي.</p>';return}
+  $('meds').innerHTML=saved.map(m=>{const n=nextDose(m),e=endDate(m),done=e&&e<=new Date();
+    return `<div class="med"><div class="pill" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M12 6.5l-2.5 9" transform="rotate(-35 12 12)"/></svg></div>
+    <div><div class="t ltr">${esc(m.name)} ${esc(m.strength)}</div>
+    <div class="s">${esc(m.dose)} ${esc(FORM[m.form]||m.form)} × ${m.times} باليوم · ${MEAL[m.meal]||''} · ${m.days?esc(m.days)+' يوم':'مستمر'}</div>
+    <div class="s ltr">${m.prn?'':esc(m.clock.join('  '))}</div>
+    <div class="next">${done?'خلصت مدة العلاج':m.prn?'عند الحاجة':n?'الجرعة الجاية: '+(n.getDate()!==new Date().getDate()?'باچر ':'')+fmtT(n):''}</div></div>
+    <button class="danger" data-del="${esc(m.id)}" aria-label="حذف ${esc(m.name)}">حذف</button></div>`}).join('')}
+$('meds').addEventListener('click',e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;saved=saved.filter(m=>m.id!==id);persist();renderMeds()});
+
+// ---- calendar (.ics) ----
+const pad=n=>String(n).padStart(2,'0');
+const icsDT=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
+const icsEsc=s=>String(s).replace(/[\\;,]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+function buildIcs(list=saved){const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Prescription Reader//AR','CALSCALE:GREGORIAN','METHOD:PUBLISH'];const now=new Date(),stamp=icsDT(now);
+  for(const m of list){if(m.prn)continue;const e=endDate(m);if(e&&e<=now)continue;
+    m.clock.forEach((t,j)=>{const [h,mi]=t.split(':').map(Number);const s=parseYmd(m.start);s.setHours(h,mi,0,0);let count=m.days||null;while(s<now){s.setDate(s.getDate()+1);if(count)count--}if(count===0)return;
+      const sum=`💊 ${m.name} ${m.strength}`.trim(),desc=`${m.dose} ${FORM[m.form]||m.form} — ${MEAL[m.meal]||''}`;
+      for(const [k,off] of [[0,0],[1,2],[2,5]]){const s2=new Date(s.getTime()+off*60000);const sumK=k?(k===1?'🔔 تذكير: '+sum:'⏰ آخر تذكير: '+sum):sum;
+      L.push('BEGIN:VEVENT',`UID:${m.id}-${j}-${k}@rxreader`,`DTSTAMP:${stamp}`,`DTSTART:${icsDT(s2)}`,'DURATION:PT10M',`RRULE:FREQ=DAILY${count?';COUNT='+count:''}`,`SUMMARY:${icsEsc(sumK)}`,`DESCRIPTION:${icsEsc(desc+(m.thumb?"\\nاضغط الرابط حتى تشوف صورة الدواء":""))}`,`URL:${doseLink(m,t)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(sumK)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT')}})}
+  L.push('END:VCALENDAR');return L.map(icsFold).join('\r\n')}
+$('ics').addEventListener('click',()=>{const txt=buildIcs(),s=$('icsStatus');s.className='status on';
+  try{dlIcs(txt,'medicine-reminders.ics');
+    s.textContent='إذا طلعت نافذة التقويم اضغط "إضافة الكل". وإذا نزل كملف، افتحه من التنزيلات.';$('icsText').value=txt;$('icsBox').classList.remove('hide')}
+  catch(e){s.textContent='انسخ نص التقويم من تحت.';$('icsText').value=txt;$('icsBox').classList.remove('hide');$('icsBox').open=true}});
+$('copyIcs').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('icsText').value);$('copyIcs').textContent='تم النسخ'}catch(e){$('icsText').select()}});
+
+$('t-scan').addEventListener('click',()=>show(items.length?'review':'scan'));
+$('t-meds').addEventListener('click',()=>show('meds'));
+show('scan');
+
+
+
+// ---- medicine photo, dose screen, install help ----
+function icsFold(l){const enc=new TextEncoder();if(enc.encode(l).length<=74)return l;const out=[];let cur='',n=0;for(const ch of l){const b=enc.encode(ch).length;if(n+b>74){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')}
+function doseLink(m,t){const p=new URLSearchParams({n:m.name,t:t||''});if(m.thumb)p.set('i',m.thumb.replace(/^data:image\/jpeg;base64,/,''));return location.origin+location.pathname+'#dose='+m.id+'&'+p.toString()}
+async function toJpeg(file,max,q){const bmp=await createImageBitmap(file);const k=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+let remImg=null,remThumb=null;
+$('remPhoto').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{remImg=await toJpeg(f,640,0.75);remThumb=await toJpeg(f,180,0.6);$('remPhotoBox').innerHTML='<img alt="صورة الدواء" src="'+remImg+'">'}catch(err){remImg=remThumb=null}});
+document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{remImg=remThumb=null;$('remPhotoBox').textContent='📷 صوّر الدواء أو اختر صورة'}));
+function showDose(name,time,img){$('doseName').textContent=name;$('doseTime').textContent=time?'الوقت: '+time:'';const im=$('doseImg');if(img){im.src=img;im.classList.remove('hide')}else im.classList.add('hide');$('dose').classList.remove('hide')}
+$('doseOk').addEventListener('click',()=>{$('dose').classList.add('hide');history.replaceState(null,'',location.pathname)});
+function fromHash(){if(!location.hash.startsWith('#dose='))return;const p=new URLSearchParams(location.hash.slice(1));const id=p.get('dose'),m=saved.find(x=>x.id===id);const i=p.get('i');showDose(p.get('n')||(m&&m.name)||'الدواء',p.get('t')||'',(m&&m.img)||(i?'data:image/jpeg;base64,'+i:null))}
+window.addEventListener('hashchange',fromHash);setTimeout(fromHash,0);
+// install help
+let deferredPrompt=null;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!standalone)$('instBtn').classList.remove('hide');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e});
+$('instBtn').addEventListener('click',()=>{for(const x of ['instIos','instAnd','instOther'])$(x).classList.add('hide');$(isIos?'instIos':deferredPrompt?'instAnd':'instOther').classList.remove('hide');$('install').classList.remove('hide')});
+$('instGo').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice.catch(()=>{});deferredPrompt=null;$('install').classList.add('hide')});
+$('instClose').addEventListener('click',()=>$('install').classList.add('hide'));
+addEventListener('appinstalled',()=>$('instBtn').classList.add('hide'));
+
+// ---- simple "add reminder" window ----
+function addTimeRow(v){const d=document.createElement('div');d.className='trow';d.innerHTML='<input type="time" required value="'+v+'" aria-label="وقت التنبيه"><button type="button" class="ghost" aria-label="حذف الوقت">✕</button>';d.querySelector('button').onclick=()=>{if($('remTimes').children.length>1)d.remove()};$('remTimes').appendChild(d)}
+function soon(){const d=new Date(Date.now()+3*60000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{$('remForm').reset();$('remTimes').innerHTML='';addTimeRow(soon());$('rem').classList.remove('hide');0}));
+$('remMore').addEventListener('click',()=>addTimeRow('21:00'));
+$('remClose').addEventListener('click',()=>$('rem').classList.add('hide'));
+let lastAdd=[];
+$('remForm').addEventListener('submit',e=>{e.preventDefault();const clock=[...new Set([...$('remTimes').querySelectorAll('input')].map(i=>i.value).filter(Boolean))].sort();if(!clock.length)return;
+  const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('remName').value.trim()||'دواءك',strength:'',form:'tab',dose:'1',times:clock.length,clock,days:+$('remDays').value||0,meal:'any',prn:false,start:ymd(new Date()),raw:'',img:remImg,thumb:remThumb};
+  saved=[...saved,m];persist();lastAdd=[m];$('rem').classList.add('hide');show('meds');
+  try{dlIcs(buildIcs(lastAdd),'medicine-reminder.ics')}catch(err){}
+  $('remDone').classList.remove('hide')});
+$('remAgain').addEventListener('click',()=>{try{dlIcs(buildIcs(lastAdd),'medicine-reminder.ics')}catch(err){}});
+$('remOk').addEventListener('click',()=>$('remDone').classList.add('hide'));
+
+// ---- alarm test & in-app bell ----
+function dlIcs(txt,name){if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt);return}const url=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+$('testCal').addEventListener('click',()=>{const s=new Date(Date.now()+2*60000);s.setSeconds(0,0);if(s-Date.now()<90000)s.setMinutes(s.getMinutes()+1);const now=new Date();
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Prescription Reader//AR','METHOD:PUBLISH','BEGIN:VEVENT','UID:test-'+now.getTime()+'@rxreader','DTSTAMP:'+icsDT(now),'DTSTART:'+icsDT(s),'DURATION:PT5M','SUMMARY:💊 تجربة تنبيه الدواء','DESCRIPTION:إذا وصلك هذا التنبيه، فتذكيرات الأدوية تشتغل.','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:💊 تجربة تنبيه الدواء','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  dlIcs(txt,'test-reminder.ics');const b=$('bellStatus');b.className='status on';b.textContent='التنبيه التجريبي على الساعة '+fmtT(s)+'. اضغط "إضافة الكل" بنافذة التقويم، وسكّر التطبيق وانتظر.'});
+let ac=null,ringT=null,armed=false,lastKey='',wake=null;
+function unlock(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state==='suspended')ac.resume();return ac}
+function beep(){const c=unlock();if(!c)return;const t0=c.currentTime;for(let i=0;i<3;i++){const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=i%2?1320:990;g.gain.setValueAtTime(0.0001,t0+i*0.25);g.gain.exponentialRampToValueAtTime(0.6,t0+i*0.25+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.25+0.22);o.connect(g).connect(c.destination);o.start(t0+i*0.25);o.stop(t0+i*0.25+0.24)}}
+function ring(txt){$('ringTxt').textContent=txt;$('ring').classList.remove('hide');if(navigator.vibrate)navigator.vibrate([400,200,400]);clearInterval(ringT);beep();ringT=setInterval(()=>{beep();if(navigator.vibrate)navigator.vibrate(400)},1200)}
+$('stopRing').addEventListener('click',()=>{clearInterval(ringT);ringT=null;$('ring').classList.add('hide')});
+$('ringNow').addEventListener('click',()=>{unlock();$('ringImg').classList.add('hide');ring('هذا صوت الجرس 🔔')});
+async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(armed&&document.visibilityState==='visible')keepAwake()});
+function checkDue(){if(!armed)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');const due=saved.filter(m=>!m.prn&&m.clock.includes(hm)&&!(endDate(m)&&endDate(m)<=n));const key=n.toDateString()+hm;if(due.length&&key!==lastKey){lastKey=key;{const im=$('ringImg'),w=due.find(m=>m.img);if(w){im.src=w.img;im.classList.remove('hide')}else im.classList.add('hide');ring('هذا علاجك هسه: '+due.map(m=>m.name).join('، '))}}}
+function autoArm(){if(armed)return;unlock();armed=true;keepAwake();setInterval(checkDue,10000);checkDue();$('armBell').textContent='وگّف الجرس'}
+document.addEventListener('pointerdown',autoArm,{once:true});
+$('armBell').addEventListener('click',()=>{unlock();if(armed&&!$('armBell').dataset.manual){$('armBell').dataset.manual=1}armed=!armed;const b=$('bellStatus');b.className='status on';
+  if(armed){keepAwake();setInterval(checkDue,10000);checkDue();$('armBell').textContent='وگّف الجرس';b.textContent='الجرس شغّال ✅ خلّي التطبيق مفتوح والشاشة شغالة والصوت مو صامت، ويدق بوقت كل جرعة.'}
+  else{try{wake&&wake.release()}catch(e){}$('armBell').textContent='شغّل الجرس للجرعات';b.textContent='الجرس متوقف.'}});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
