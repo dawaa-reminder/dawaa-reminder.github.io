@@ -41,6 +41,7 @@ textarea{min-height:110px;direction:ltr;text-align:left}
 .status{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--card);display:none}
 .status.on{display:block}
 .status.err{color:var(--acc)}
+#okMsg{position:fixed;left:16px;right:16px;top:20px;z-index:9999;background:#1a8f4c;color:#fff;font-size:22px;font-weight:800;text-align:center;padding:20px;border-radius:18px;box-shadow:0 8px 30px #0005}
 .links{display:flex;flex-direction:column;gap:10px}.links a{display:block;text-align:center;text-decoration:none;font-size:20px;font-weight:700;padding:16px;border-radius:14px;background:#0b5fd9;color:#fff}.links a.done{background:#1a8f4c}
 .photo input{display:none}.pbox{display:flex;align-items:center;justify-content:center;min-height:90px;border:2px dashed var(--line);border-radius:14px;font-weight:400;color:var(--mute);overflow:hidden}.pbox img{max-height:160px;max-width:100%;border-radius:10px}
 .ringov.blue{background:rgba(11,95,217,.96)}.dhello{font-size:22px;font-weight:700;margin-bottom:12px}.dimg{display:block;max-width:80vw;max-height:42vh;margin:0 auto 10px;border-radius:16px;border:4px solid #fff;object-fit:contain;background:#fff}.dimg.hide{display:none}.dtime{font-size:18px;margin:-8px 0 18px;opacity:.9}
@@ -151,11 +152,11 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
   </details>
 </section>
 
-<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٣)</b></p>
+<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٤)</b></p>
 </main>
 
 <div id="rem" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="remH">
- <form id="remForm" class="sheet">
+ <form id="remForm" class="sheet" novalidate>
   <h2 id="remH">⏰ تنبيه دواء جديد</h2>
   <label class="photo">📷 صورة الدواء (أفضل شي)
    <input id="remPhoto" type="file" accept="image/*">
@@ -396,10 +397,12 @@ addEventListener('appinstalled',()=>$('instBtn').classList.add('hide'));
 // ---- calendar: ready-made .ics files on the site (one per 5 minutes), opened by a real tap ----
 function snap(hm){let [h,m]=hm.split(':').map(Number);let x=Math.round((h*60+m)/5)*5%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')}
 function fmt12(hm){const [h,m]=hm.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' صباحًا':' مساءً')}
-function showAddLinks(clocks){const box=$('remLinks');box.innerHTML='';[...new Set(clocks.map(snap))].sort().forEach(hm=>{const a=document.createElement('a');a.href='t'+hm.replace(':','')+'.ics';a.textContent='📅 أضف تنبيه الساعة '+fmt12(hm);a.addEventListener('click',()=>{setTimeout(()=>{a.classList.add('done');a.textContent='✅ تمت إضافة تنبيه '+fmt12(hm)},800)});box.appendChild(a)});$('remDone').classList.remove('hide')}
+function okMsg(txt){let d=document.getElementById('okMsg');if(!d){d=document.createElement('div');d.id='okMsg';d.setAttribute('role','status');document.body.appendChild(d)}d.innerHTML=txt;d.style.display='block';clearTimeout(okMsg.t);okMsg.t=setTimeout(()=>d.style.display='none',4500)}
+let pendingAdd=null;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pendingAdd){okMsg('✅ تمت إضافة التنبيه بنجاح<br><span style="font-size:17px;font-weight:600">راح يدق بوقت '+pendingAdd+' كل يوم</span>');pendingAdd=null}});
+function showAddLinks(clocks){const box=$('remLinks');box.innerHTML='';[...new Set(clocks.map(snap))].sort().forEach(hm=>{const a=document.createElement('a');a.href='t'+hm.replace(':','')+'.ics';a.textContent='📅 أضف تنبيه الساعة '+fmt12(hm);a.addEventListener('click',()=>{pendingAdd=fmt12(hm);setTimeout(()=>{a.classList.add('done');a.textContent='✅ تمت إضافة تنبيه '+fmt12(hm)},800)});box.appendChild(a)});$('remDone').classList.remove('hide')}
 
 // ---- simple "add reminder" window ----
-function addTimeRow(v){const d=document.createElement('div');d.className='trow';d.innerHTML='<input type="time" step="300" required value="'+v+'" aria-label="وقت التنبيه"><button type="button" class="ghost" aria-label="حذف الوقت">✕</button>';d.querySelector('button').onclick=()=>{if($('remTimes').children.length>1)d.remove()};$('remTimes').appendChild(d)}
+function addTimeRow(v){const d=document.createElement('div');d.className='trow';d.innerHTML='<input type="time" value="'+v+'" aria-label="وقت التنبيه"><button type="button" class="ghost" aria-label="حذف الوقت">✕</button>';d.querySelector('button').onclick=()=>{if($('remTimes').children.length>1)d.remove()};$('remTimes').appendChild(d)}
 function soon(){const d=new Date(Date.now()+5*60000);d.setMinutes(Math.ceil(d.getMinutes()/5)*5);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{$('remForm').reset();$('remTimes').innerHTML='';addTimeRow(soon());$('rem').classList.remove('hide');0}));
 $('remMore').addEventListener('click',()=>addTimeRow('21:00'));
@@ -408,7 +411,7 @@ let lastAdd=[];
 $('remForm').addEventListener('submit',e=>{e.preventDefault();const clock=[...new Set([...$('remTimes').querySelectorAll('input')].map(i=>i.value).filter(Boolean).map(snap))].sort();if(!clock.length)return;
   const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('remName').value.trim()||'دواءك',strength:'',form:'tab',dose:'1',times:clock.length,clock,days:+$('remDays').value||0,meal:'any',prn:false,start:ymd(new Date()),raw:'',img:remImg,thumb:remThumb};
   saved=[...saved,m];persist();lastAdd=[m];$('rem').classList.add('hide');show('meds');
-  showAddLinks(clock)});
+  okMsg('✅ تم حفظ الدواء<br><span style="font-size:17px;font-weight:600">هسه اضغط الزر الأزرق حتى يدق التنبيه</span>');showAddLinks(clock)});
 $('remOk').addEventListener('click',()=>$('remDone').classList.add('hide'));
 
 // ---- alarm test & in-app bell ----
