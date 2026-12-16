@@ -60,7 +60,7 @@ textarea{min-height:110px;direction:ltr;text-align:left}
 .addrem{width:100%;font-size:20px;padding:18px;margin:0 0 16px;background:#0b5fd9;color:#fff;border-radius:16px;box-shadow:0 4px 14px rgba(11,95,217,.35)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:90}.modal.hide{display:none}
 .sheet{background:var(--bg,#fff);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto}
-.sheet label{display:flex;flex-direction:column;gap:6px;font-weight:600}.sheet h2{margin:0}
+.sheet>*{flex-shrink:0}.sheet label{display:flex;flex-direction:column;gap:6px;font-weight:600}.sheet h2{margin:0}
 .sheet input[type=time]{font-size:24px;text-align:center;min-height:56px}
 .sheet .go{font-size:20px;padding:16px;background:#0b5fd9;color:#fff}.sheet.center{text-align:center;align-items:stretch}.biglbl{font-size:20px;line-height:1.7;margin:0}
 .trow{display:flex;gap:8px;align-items:center}.trow button{flex:0 0 auto}
@@ -164,7 +164,7 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
   </details>
 </section>
 
-<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٦)</b></p>
+<p class="note">هذا مشروع تعليمي، وما يغني عن الطبيب أو الصيدلي. راجع النتيجة دائمًا قبل الحفظ. <b>(نسخة ٧)</b></p>
 </main>
 
 <div id="rem" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="remH">
@@ -174,9 +174,14 @@ nav button[aria-current=page]{color:var(--pri);background:var(--card)}
    <input id="remPhoto" type="file" accept="image/*">
    <span id="remPhotoBox" class="pbox">📷 صوّر الدواء أو اختر صورة</span></label>
   <label>اسم الدواء (اختياري)<input id="remName" placeholder="مثلًا: بنادول" autocomplete="off"></label>
-  <label>وقت التنبيه</label>
+  <label>كل شكد تاخذه؟
+   <select id="remEvery"><option value="24" selected>كل يوم</option><optgroup label="كل كم ساعة"><option value="2">كل ساعتين</option><option value="3">كل 3 ساعات</option><option value="4">كل 4 ساعات</option><option value="5">كل 5 ساعات</option><option value="6">كل 6 ساعات</option><option value="7">كل 7 ساعات</option><option value="8">كل 8 ساعات</option><option value="9">كل 9 ساعات</option><option value="10">كل 10 ساعات</option><option value="12">كل 12 ساعة</option><option value="14">كل 14 ساعة</option><option value="16">كل 16 ساعة</option><option value="18">كل 18 ساعة</option></optgroup><optgroup label="كل كم يوم"><option value="48">كل يومين (يوم إي ويوم لا)</option><option value="72">كل 3 أيام</option><option value="96">كل 4 أيام</option><option value="120">كل 5 أيام</option><option value="144">كل 6 أيام</option><option value="168">كل أسبوع (مرة بالأسبوع)</option></optgroup></select></label>
+  <label id="remFirstBox" class="hide">أول جرعة يمته؟
+   <select id="remFirst"><option value="0">اليوم</option><option value="1">باچر</option></select></label>
+  <label id="remTimeLbl">وقت التنبيه</label>
   <div id="remTimes"></div>
   <button type="button" id="remMore" class="ghost">+ وقت ثاني باليوم</button>
+  <div id="remPrev" class="note hide" style="font-size:16px;background:#e8f1ff;color:#12305c;padding:10px;border-radius:10px"></div>
   <label>كم يوم؟
    <select id="remDays"><option value="1">يوم واحد</option><option value="3">3 أيام</option><option value="5">5 أيام</option><option value="7" selected>أسبوع</option><option value="14">أسبوعين</option><option value="30">شهر</option><option value="0">مستمر</option></select></label>
   <button type="submit" class="go">🔔 فعّل التنبيه</button>
@@ -341,11 +346,21 @@ $('back').addEventListener('click',()=>show('scan'));
 
 // ---- save & list ----
 $('save').addEventListener('click',()=>{const now=new Date();const add=items.filter(it=>it.include&&it.med).map(it=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:it.med.name,strength:it.strength,form:it.form,dose:it.dose,times:it.times,clock:[...it.clock],days:it.days,meal:it.meal,prn:it.prn,start:ymd(now),raw:it.raw}));saved=[...saved,...add];persist();items=[];show('meds');
-  const cl=add.filter(m=>!m.prn).flatMap(m=>m.clock);if(cl.length)showAddLinks(cl);});
+  const l=add.filter(m=>!m.prn);if(l.length)showAddLinks(l);});
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 function endDate(m){if(!m.days)return null;const d=parseYmd(m.start);d.setDate(d.getDate()+m.days);return d}
-function nextDose(m){if(m.prn||!m.clock.length)return null;const now=new Date(),end=endDate(m);for(let day=0;day<2;day++)for(const t of [...m.clock].sort()){const [h,mi]=t.split(':').map(Number);const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+day,h,mi);if(d>now&&(!end||d<end))return d}return null}
+// m.every = hours between doses (24 or missing = every day). Intervals count from m.start + each clock, in wall-clock minutes.
+const hmMin=c=>{const [h,mi]=c.split(':').map(Number);return h*60+mi};
+const dayMin=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/60000;
+function dosesOn(m,d){if(!m.every||m.every===24)return m.clock||[];const P=m.every*60,d0=dayMin(d),s0=dayMin(parseYmd(m.start)),out=new Set();
+  for(const c of m.clock||[]){const a=s0+hmMin(c);let x=a>=d0?a:a+Math.ceil((d0-a)/P)*P;for(;x<d0+1440;x+=P){const k=x-d0;out.add(pad(Math.floor(k/60))+':'+pad(k%60))}}
+  return [...out].sort()}
+function nextDoses(m,count){const out=[],now=new Date(),end=endDate(m);for(let i=0;i<60&&out.length<count;i++){const day=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);if(end&&day>=end)break;
+  for(const t of [...dosesOn(m,day)].sort()){const d=new Date(day.getFullYear(),day.getMonth(),day.getDate(),...t.split(':').map(Number));if(d>now&&out.length<count)out.push(d)}}return out}
+function everyTxt(n){if(!n||n===24)return 'كل يوم';if(n<24)return n===2?'كل ساعتين':'كل '+n+(n<=10?' ساعات':' ساعة');const k=n/24;return k===2?'كل يومين':k===7?'كل أسبوع':'كل '+k+' أيام'}
+function dayTxt(d){const k=(dayMin(d)-dayMin(new Date()))/1440;return k===0?'اليوم':k===1?'باچر':d.toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'numeric'})}
+function nextDose(m){if(m.prn||!m.clock.length)return null;return nextDoses(m,1)[0]||null}
 const fmtT=d=>d.toLocaleTimeString('ar-IQ',{hour:'numeric',minute:'2-digit'});
 function renderMeds(){const act=saved.filter(m=>!(endDate(m)&&endDate(m)<=new Date()));
   $('ics').disabled=!act.some(m=>!m.prn);
@@ -353,9 +368,9 @@ function renderMeds(){const act=saved.filter(m=>!(endDate(m)&&endDate(m)<=new Da
   $('meds').innerHTML=saved.map(m=>{const n=nextDose(m),e=endDate(m),done=e&&e<=new Date();
     return `<div class="med"><div class="pill" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M12 6.5l-2.5 9" transform="rotate(-35 12 12)"/></svg></div>
     <div><div class="t ltr">${esc(m.name)} ${esc(m.strength)}</div>
-    <div class="s">${esc(m.dose)} ${esc(FORM[m.form]||m.form)} × ${m.times} باليوم · ${MEAL[m.meal]||''} · ${m.days?esc(m.days)+' يوم':'مستمر'}</div>
-    <div class="s ltr">${m.prn?'':esc(m.clock.join('  '))}</div>
-    <div class="next">${done?'خلصت مدة العلاج':m.prn?'عند الحاجة':n?'الجرعة الجاية: '+(n.getDate()!==new Date().getDate()?'باچر ':'')+fmtT(n):''}</div></div>
+    <div class="s">${esc(m.dose)} ${esc(FORM[m.form]||m.form)} ${m.every&&m.every!==24?everyTxt(m.every):'× '+m.times+' باليوم'} · ${MEAL[m.meal]||''} · ${m.days?esc(m.days)+' يوم':'مستمر'}</div>
+    <div class="s ltr">${m.prn||(m.every&&m.every<24)?'':esc(m.clock.join('  '))}</div>
+    <div class="next">${done?'خلصت مدة العلاج':m.prn?'عند الحاجة':n?'الجرعة الجاية: '+dayTxt(n)+' '+fmtT(n):''}</div></div>
     <button class="danger" data-del="${esc(m.id)}" aria-label="حذف ${esc(m.name)}">حذف</button></div>`}).join('')}
 $('meds').addEventListener('click',e=>{const id=e.target.closest('[data-del]')?.dataset.del;if(!id)return;saved=saved.filter(m=>m.id!==id);persist();renderMeds()});
 
@@ -370,7 +385,7 @@ function buildIcs(list=saved){const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-
       for(const [k,off] of [[0,0],[1,2],[2,5]]){const s2=new Date(s.getTime()+off*60000);const sumK=k?(k===1?'🔔 تذكير: '+sum:'⏰ آخر تذكير: '+sum):sum;
       L.push('BEGIN:VEVENT',`UID:${m.id}-${j}-${k}@rxreader`,`DTSTAMP:${stamp}`,`DTSTART:${icsDT(s2)}`,'DURATION:PT10M',`RRULE:FREQ=DAILY${count?';COUNT='+count:''}`,`SUMMARY:${icsEsc(sumK)}`,`DESCRIPTION:${icsEsc(desc+(m.thumb?"\\nاضغط الرابط حتى تشوف صورة الدواء":""))}`,`URL:${doseLink(m,t)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(sumK)}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT')}})}
   L.push('END:VCALENDAR');return L.map(icsFold).join('\r\n')}
-$('ics').addEventListener('click',()=>{const cl=saved.filter(m=>!m.prn).flatMap(m=>m.clock);if(cl.length)showAddLinks(cl)});
+$('ics').addEventListener('click',()=>{const l=saved.filter(m=>!m.prn&&!(endDate(m)&&endDate(m)<=new Date()));if(l.length)showAddLinks(l)});
 const _oldIcs=(()=>{const txt=buildIcs(),s=$('icsStatus');s.className='status on';
   try{dlIcs(txt,'medicine-reminders.ics');
     s.textContent='إذا طلعت نافذة التقويم اضغط "إضافة الكل". وإذا نزل كملف، افتحه من التنزيلات.';$('icsText').value=txt;$('icsBox').classList.remove('hide')}
@@ -392,8 +407,8 @@ $('remPhoto').addEventListener('change',async e=>{const f=e.target.files[0];if(!
 document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{remImg=remThumb=null;$('remPhotoBox').textContent='📷 صوّر الدواء أو اختر صورة'}));
 function showDose(name,time,img){$('doseName').textContent=name;$('doseTime').textContent=time?'الوقت: '+time:'';const im=$('doseImg');if(img){im.src=img;im.classList.remove('hide')}else im.classList.add('hide');$('dose').classList.remove('hide')}
 $('doseOk').addEventListener('click',()=>{for(const [m,c] of shownDue){try{localStorage.setItem(takenKey(m,c),'1')}catch(e){}}shownDue=[];$('dose').classList.add('hide');renderToday();history.replaceState(null,'',location.pathname)});
-function fromHash(){if(location.hash==='#due'){const dd=dueNow();if(dd.length){shownDue=dd;const w=dd.find(([m])=>m.img)||dd[0];showDose(dd.map(([m])=>m.name).join('، '),fmt12(w[1]),w[0].img||null);return}const n=new Date(),now=n.getHours()*60+n.getMinutes();const due=saved.filter(m=>!m.prn&&m.clock.some(c=>{const [h,mi]=c.split(':').map(Number);let d=Math.abs(h*60+mi-now);d=Math.min(d,1440-d);return d<=20}));
-    if(due.length){const w=due.find(m=>m.img);showDose(due.map(m=>m.name).join('، '),due[0].clock.find(Boolean),w?w.img:null)}else showDose('افتح «أدويتي» حتى تشوف علاجك','',null);return}
+function fromHash(){if(location.hash==='#due'){const dd=dueNow();if(dd.length){shownDue=dd;const w=dd.find(([m])=>m.img)||dd[0];showDose(dd.map(([m])=>m.name).join('، '),fmt12(w[1]),w[0].img||null);return}const n=new Date(),now=n.getHours()*60+n.getMinutes();const due=saved.filter(m=>!m.prn&&dosesOn(m,n).some(c=>{const [h,mi]=c.split(':').map(Number);let d=Math.abs(h*60+mi-now);d=Math.min(d,1440-d);return d<=20}));
+    if(due.length){const w=due.find(m=>m.img);showDose(due.map(m=>m.name).join('، '),'',w?w.img:null)}else showDose('افتح «أدويتي» حتى تشوف علاجك','',null);return}
   if(!location.hash.startsWith('#dose='))return;const p=new URLSearchParams(location.hash.slice(1));const id=p.get('dose'),m=saved.find(x=>x.id===id);const i=p.get('i');showDose(p.get('n')||(m&&m.name)||'الدواء',p.get('t')||'',(m&&m.img)||(i?'data:image/jpeg;base64,'+i:null))}
 window.addEventListener('hashchange',fromHash);setTimeout(fromHash,0);
 // ---- when the app is opened around a dose time, show the medicine photo right away ----
@@ -401,7 +416,7 @@ let shownDue=[];
 // ---- "today's medicines": every dose today with its photo, name, time and status ----
 function renderToday(){const n=new Date(),now=n.getHours()*60+n.getMinutes(),rows=[];
   for(const m of saved){if(m.prn)continue;if(m.days>0&&m.start){const end=new Date(m.start+'T00:00');end.setDate(end.getDate()+m.days);if(n>=end)continue}
-    for(const c of m.clock||[]){const [h,mi]=c.split(':').map(Number);rows.push({m,c,d:now-(h*60+mi)})}}
+    for(const c of dosesOn(m,n)){const [h,mi]=c.split(':').map(Number);rows.push({m,c,d:now-(h*60+mi)})}}
   rows.sort((a,b)=>a.c.localeCompare(b.c));
   document.querySelectorAll('[data-today]').forEach(box=>{box.innerHTML='';if(!rows.length)return;
     const h=document.createElement('h3');h.textContent='💊 أدوية اليوم';box.appendChild(h);
@@ -418,7 +433,7 @@ function takenKey(m,c){return 'rxTaken:'+m.id+'|'+c+'|'+ymd(new Date())}
 function dueNow(){const n=new Date(),now=n.getHours()*60+n.getMinutes(),today=ymd(n),out=[];
   for(const m of saved){if(m.prn)continue;
     if(m.days>0&&m.start){const end=new Date(m.start+'T00:00');end.setDate(end.getDate()+m.days);if(n>=end)continue}
-    for(const c of m.clock||[]){const [h,mi]=c.split(':').map(Number);const d=now-(h*60+mi);
+    for(const c of dosesOn(m,n)){const [h,mi]=c.split(':').map(Number);const d=now-(h*60+mi);
       if(d>=-15&&d<=90){let tk=false;try{tk=!!localStorage.getItem(takenKey(m,c))}catch(e){}if(!tk)out.push([m,c])}}}
   return out}
 function autoDue(){if(location.hash.startsWith('#dose='))return;if(!$('dose').classList.contains('hide'))return;const d=dueNow();if(!d.length)return;shownDue=d;
@@ -440,20 +455,35 @@ addEventListener('appinstalled',()=>$('instBtn').classList.add('hide'));
 function snap(hm){let [h,m]=hm.split(':').map(Number);let x=Math.round((h*60+m)/5)*5%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')}
 function fmt12(hm){const [h,m]=hm.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' صباحًا':' مساءً')}
 function okMsg(txt){let d=document.getElementById('okMsg');if(!d){d=document.createElement('div');d.id='okMsg';d.setAttribute('role','status');document.body.appendChild(d)}d.innerHTML=txt;d.style.display='block';clearTimeout(okMsg.t);okMsg.t=setTimeout(()=>d.style.display='none',4500)}
-let pendingAdd=null;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pendingAdd){okMsg('✅ تمت إضافة التنبيه بنجاح<br><span style="font-size:17px;font-weight:600">راح يدق بوقت '+pendingAdd+' كل يوم</span>');pendingAdd=null}});
-function showAddLinks(clocks){const box=$('remLinks');box.innerHTML='';[...new Set(clocks.map(snap))].sort().forEach(hm=>{const a=document.createElement('a');a.href='t'+hm.replace(':','')+'.ics';a.textContent='📅 أضف تنبيه الساعة '+fmt12(hm);a.addEventListener('click',()=>{pendingAdd=fmt12(hm);setTimeout(()=>{a.classList.add('done');a.textContent='✅ تمت إضافة تنبيه '+fmt12(hm)},800)});box.appendChild(a)});$('remDone').classList.remove('hide')}
+let pendingAdd=null;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pendingAdd){okMsg('✅ تمت إضافة التنبيه بنجاح<br><span style="font-size:17px;font-weight:600">راح يدق '+pendingAdd+'</span>');pendingAdd=null}});
+// one link per daily time (tHHMM.ics), or per interval: r/<hours>-<phase>.ics, phase = 5-minute steps from 2026-12-14 00:00
+const CAL0=Date.UTC(2026,11,14)/60000;
+function calLinks(m){if(!m.every||m.every===24)return m.clock.map(snap).map(hm=>({href:'t'+hm.replace(':','')+'.ics',txt:'الساعة '+fmt12(hm)+' كل يوم'}));
+  const n=m.every*12;return m.clock.map(snap).map(hm=>{const k=(((dayMin(parseYmd(m.start))+hmMin(hm)-CAL0)/5)%n+n)%n;return {href:'r/'+m.every+'-'+k+'.ics',txt:everyTxt(m.every)+(m.every<24?' (أول جرعة '+fmt12(hm)+')':' الساعة '+fmt12(hm))}})}
+function showAddLinks(list){const box=$('remLinks');box.innerHTML='';const seen=new Set();list.flatMap(calLinks).forEach(({href,txt})=>{if(seen.has(href))return;seen.add(href);const a=document.createElement('a');a.href=href;a.textContent='📅 أضف تنبيه '+txt;a.addEventListener('click',()=>{pendingAdd=txt;setTimeout(()=>{a.classList.add('done');a.textContent='✅ تمت إضافة تنبيه '+txt},800)});box.appendChild(a)});$('remDone').classList.remove('hide')}
 
 // ---- simple "add reminder" window ----
 function addTimeRow(v){const d=document.createElement('div');d.className='trow';d.innerHTML='<input type="time" value="'+v+'" aria-label="وقت التنبيه"><button type="button" class="ghost" aria-label="حذف الوقت">✕</button>';d.querySelector('button').onclick=()=>{if($('remTimes').children.length>1)d.remove()};$('remTimes').appendChild(d)}
 function soon(){const d=new Date(Date.now()+5*60000);d.setMinutes(Math.ceil(d.getMinutes()/5)*5);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{$('remForm').reset();$('remTimes').innerHTML='';addTimeRow(soon());$('rem').classList.remove('hide');0}));
-$('remMore').addEventListener('click',()=>addTimeRow('21:00'));
+document.querySelectorAll('[data-open-rem]').forEach(b=>b.addEventListener('click',()=>{$('remForm').reset();$('remTimes').innerHTML='';addTimeRow(soon());syncEvery();$('rem').classList.remove('hide')}));
+function remDraft(){const every=+$('remEvery').value,st=new Date();if(every>24)st.setDate(st.getDate()+(+$('remFirst').value));
+  const clock=[...new Set([...$('remTimes').querySelectorAll('input')].map(i=>i.value).filter(Boolean).map(snap))].sort();
+  return {every,clock:every<24?clock.slice(0,1):clock,start:ymd(st),days:+$('remDays').value||0}}
+function syncEvery(){const e=+$('remEvery').value,hrs=e<24;$('remFirstBox').classList.toggle('hide',e<=24);$('remMore').classList.toggle('hide',hrs);
+  if(hrs)while($('remTimes').children.length>1)$('remTimes').lastChild.remove();
+  $('remTimeLbl').textContent=hrs?'وقت أول جرعة (اليوم)':'وقت التنبيه';showPrev()}
+function showPrev(){const b=$('remPrev'),d=remDraft();b.classList.toggle('hide',d.every===24||!d.clock.length);if(d.every===24||!d.clock.length)return;b.innerHTML='';
+  const h=document.createElement('b');h.textContent='🔔 التنبيهات الجاية:';b.appendChild(h);for(const x of nextDoses(d,4)){const l=document.createElement('div');l.textContent=dayTxt(x)+' — '+fmtT(x);b.appendChild(l)}
+  const n=new Date();if(d.every<24&&hmMin(d.clock[0])-(n.getHours()*60+n.getMinutes())>d.every*60){const w=document.createElement('div');w.textContent='⚠️ ممكن يدق مرة اليوم قبل وقت أول جرعة، لا تهتم إله.';b.appendChild(w)}}
+for(const id of ['remEvery','remFirst','remDays'])$(id).addEventListener('change',syncEvery);
+$('remTimes').addEventListener('input',showPrev);$('remTimes').addEventListener('click',()=>setTimeout(showPrev,0));
+$('remMore').addEventListener('click',()=>{addTimeRow('21:00');showPrev()});
 $('remClose').addEventListener('click',()=>$('rem').classList.add('hide'));
 let lastAdd=[];
-$('remForm').addEventListener('submit',e=>{e.preventDefault();const clock=[...new Set([...$('remTimes').querySelectorAll('input')].map(i=>i.value).filter(Boolean).map(snap))].sort();if(!clock.length)return;
-  const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('remName').value.trim()||'دواءك',strength:'',form:'tab',dose:'1',times:clock.length,clock,days:+$('remDays').value||0,meal:'any',prn:false,start:ymd(new Date()),raw:'',img:remImg,thumb:remThumb};
+$('remForm').addEventListener('submit',e=>{e.preventDefault();const {every,clock,start,days}=remDraft();if(!clock.length)return;
+  const m={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('remName').value.trim()||'دواءك',strength:'',form:'tab',dose:'1',times:clock.length,clock,every,days,meal:'any',prn:false,start,raw:'',img:remImg,thumb:remThumb};
   saved=[...saved,m];persist();lastAdd=[m];$('rem').classList.add('hide');show('meds');
-  okMsg('✅ تم حفظ الدواء<br><span style="font-size:17px;font-weight:600">هسه اضغط الزر الأزرق حتى يدق التنبيه</span>');showAddLinks(clock)});
+  okMsg('✅ تم حفظ الدواء<br><span style="font-size:17px;font-weight:600">هسه اضغط الزر الأزرق حتى يدق التنبيه</span>');showAddLinks([m])});
 $('remOk').addEventListener('click',()=>$('remDone').classList.add('hide'));
 
 // ---- alarm test & in-app bell ----
@@ -476,7 +506,7 @@ $('stopRing').addEventListener('click',()=>{clearInterval(ringT);bell.pause();be
 $('ringNow').addEventListener('click',()=>{unlock();$('ringImg').classList.add('hide');ring('هذا صوت الجرس 🔔')});
 async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(armed&&document.visibilityState==='visible')keepAwake()});
-function checkDue(){if(!armed)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');const due=saved.filter(m=>!m.prn&&m.clock.includes(hm)&&!(endDate(m)&&endDate(m)<=n));const key=n.toDateString()+hm;if(due.length&&key!==lastKey){lastKey=key;{const im=$('ringImg'),w=due.find(m=>m.img);if(w){im.src=w.img;im.classList.remove('hide')}else im.classList.add('hide');ring('هذا علاجك هسه: '+due.map(m=>m.name).join('، '))}}}
+function checkDue(){if(!armed)return;const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');const due=saved.filter(m=>!m.prn&&dosesOn(m,n).includes(hm)&&!(endDate(m)&&endDate(m)<=n));const key=n.toDateString()+hm;if(due.length&&key!==lastKey){lastKey=key;{const im=$('ringImg'),w=due.find(m=>m.img);if(w){im.src=w.img;im.classList.remove('hide')}else im.classList.add('hide');ring('هذا علاجك هسه: '+due.map(m=>m.name).join('، '))}}}
 function autoArm(){if(armed)return;unlock();armed=true;keepAwake();setInterval(checkDue,10000);checkDue();$('armBell').textContent='وگّف الجرس'}
 document.addEventListener('pointerdown',autoArm,{once:true});document.addEventListener('touchend',unlockBell,{passive:true});document.addEventListener('click',unlockBell);
 $('armBell').addEventListener('click',()=>{unlock();if(armed&&!$('armBell').dataset.manual){$('armBell').dataset.manual=1}armed=!armed;const b=$('bellStatus');b.className='status on';
